@@ -145,20 +145,10 @@
       "tag": "Web App, IoT Integration",
       "name": "PH Monitor — Admin Dashboard",
       "desc": "Dashboard admin berbasis web untuk memantau dan mengelola pembacaan sensor pH secara real-time, menghubungkan data hardware IoT ke platform web terpusat.",
-      "url": "ph-monitor.nlabs.id/admin",
-      "href": "https://ph-monitor.nlabs.id/admin",
-      "image": "/images/projects/ph-monitor.png",
+      "url": "ph-monitor.nlabs.id",
+      "href": "https://ph-monitor.nlabs.id/",
+      "image": "/images/projects/img_1792588442865_Screenshot_From_2026-10-21_20-.png",
       "pinned": false
-    },
-    {
-      "id": "02",
-      "tag": "Personal Project",
-      "name": "Pixme",
-      "desc": "Proyek pribadi yang digunakan sebagai ruang eksperimen dengan tools dan teknik baru di luar pekerjaan sehari-hari.",
-      "url": "github.com/yopaaa/Pixme_1.0",
-      "href": "https://github.com/yopaaa/Pixme_1.0",
-      "image": "/images/projects/pixme.png",
-      "pinned": true
     },
     {
       "id": "03",
@@ -175,8 +165,8 @@
       "tag": "Web Application",
       "name": "MBG Simulator",
       "desc": "Aplikasi simulator/kalkulator terkait program Makan Bergizi Gratis (MBG) Indonesia, dirancang untuk memvisualisasikan dan mengestimasi angka-angka terkait program dengan antarmuka yang mudah digunakan.",
-      "url": "https://mbg.nlabs.id/",
-      "href": "https://mbg.nlabs.id/",
+      "url": "https://makanbergizigame.nlabs.id/",
+      "href": "https://makanbergizigame.nlabs.id/",
       "image": "/images/projects/img_1790438145410_Screenshot_From_2026-09-26_22-.png",
       "pinned": true
     },
@@ -198,6 +188,106 @@
       "url": "",
       "href": "",
       "image": "/images/projects/digital-clock-ws1228b.png",
+      "pinned": false
+    },
+    {
+      "id": "07",
+      "tag": "IOT",
+      "name": "Power Meter dan Server Monitor berbasis ESP32",
+      "desc": "Project Power Meter dan Server Monitor berbasis ESP32 dengan sensor PZEM dan layar LCD TFT ST7789.",
+      "url": "github.com/yopaaa/Power-and-Server-monitor-esp32",
+      "href": "https://github.com/yopaaa/Power-and-Server-monitor-esp32",
+      "image": "/images/projects/img_1792587576969_Screenshot_From_2026-10-21_19-.png",
+      "pinned": false
+    },
+    {
+      "id": "08",
+      "tag": "Golang",
+      "name": "CCTV Monitor (Golang)",
+      "desc": "Aplikasi live monitoring CCTV modern, ringan, dan 100% kompatibel dengan Cloudflare Zero Trust Tunnel ",
+      "url": "github.com/yopaaa/cctv-monitor",
+      "href": "https://github.com/yopaaa/cctv-monitor",
+      "image": "/images/projects/img_1792587718796_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "08",
+      "tag": "IOT",
+      "name": "Sistem Monitoring pH & Suhu Fermentasi Kopi (ESP32)",
+      "desc": "Sistem pemantauan kadar pH dan suhu otomatis berbasis ESP32 DevKitV1 yang dirancang khusus untuk fermentasi kopi selama 3 Hari (72 Jam) dengan dukungan Multi-Device Firebase Realtime Database, tampilan layar TFT LCD 320x240, serta Captive Portal WiFi.",
+      "url": "github.com/yopaaa/Ph-monitoring",
+      "href": "https://github.com/yopaaa/Ph-monitoring",
+      "image": "/images/projects/img_1792588596538_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "09",
+      "tag": "Android",
+      "name": "Smart Money",
+      "desc": "Smart Money is a simple yet powerful personal finance app designed to help you take control of your money. With Smart Money, you can easily track your income, expenses, and transfers across multiple accounts. Visualize your spending habits, group transactions by date or category, and gain insights through weekly, monthly, quarterly, or yearly summaries.",
+      "url": "github.com/yopaaa/smart-money",
+      "href": "https://github.com/yopaaa/smart-money",
+      "image": "/images/projects/img_1792589211728_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "10",
+      "tag": "Web App",
+      "name": "Kalkulus Interaktif LIMIT",
+      "desc": "Proyek ini adalah aplikasi untuk mempelajari matematika Kalkulus (Limit, Turunan, Integral, dll.) menggunakan Next.js.",
+      "url": "limit.nlabs.id/",
+      "href": "https://limit.nlabs.id/",
+      "image": "/images/projects/img_1792589307193_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "11",
+      "tag": "Web App",
+      "name": "Website Kalkulus Graph",
+      "desc": "Website Kalkulus Graph",
+      "url": "sub-graph.vercel.app/",
+      "href": "https://sub-graph.vercel.app/",
+      "image": "/images/projects/img_1792589363723_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "12",
+      "tag": "Game",
+      "name": "Jelajah GKB (Gedung Kuliah Bersama) Polman Babel",
+      "desc": "Game Horror Jelajah GKB (Gedung Kuliah Bersama) Polman Babel, Dibuat dengan Unity",
+      "url": "",
+      "href": "",
+      "image": "/images/projects/img_1792589453010_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "13",
+      "tag": "Web App",
+      "name": "MANDARIN HUB   INTACT Base  Bangka Belitung",
+      "desc": "INTACT Base Bangka Belitung adalah kantor perwakilan resmi dari International Talent Circulation Base (INTACT Base), yaitu inisiatif kerja sama pendidikan dan pertukaran talenta antara Taiwan dan Indonesia di bawah pengawasan Kementerian Pendidikan Taiwan.",
+      "url": "www.intactbasebabel.id/",
+      "href": "https://www.intactbasebabel.id/",
+      "image": "/images/projects/img_1792589961908_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "14",
+      "tag": "Web App",
+      "name": "Team Management System",
+      "desc": "Team Management System untuk MANDARIN HUB INTACT Base Bangka Belitung",
+      "url": "",
+      "href": "",
+      "image": "/images/projects/img_1792590134790_Screenshot_From_2026-10-21_20-.png",
+      "pinned": false
+    },
+    {
+      "id": "15",
+      "tag": "Web App",
+      "name": "Nusantara Labs CLoud Hosting",
+      "desc": "Nusantara Labs CLoud Hosting",
+      "url": "www.nlabs.id/",
+      "href": "https://www.nlabs.id/",
+      "image": "/images/projects/img_1792590249297_Screenshot_From_2026-10-21_20-.png",
       "pinned": false
     }
   ],

@@ -116,13 +116,14 @@ export default function ProjectsClient({ projects = [] }) {
 
         {/* 1 Column List of Projects (Image Left, Explanation Right) */}
         <div className={styles.projectsList}>
-          {sortedProjects.map((p) => {
+          {sortedProjects.map((p, index) => {
             const hasLink = Boolean(p.href && p.href.trim() !== "");
+            const uniqueKey = p.id ? `${p.id}-${index}` : `proj-${index}`;
 
             return (
               <article
-                key={p.id}
-                id={`project-${p.id}`}
+                key={uniqueKey}
+                id={`project-${p.id || index}`}
                 className={styles.projectCard}
               >
                 {/* 1. Image on the Left Side */}

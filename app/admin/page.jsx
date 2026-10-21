@@ -21,6 +21,9 @@ import {
   AlertTriangle,
   Pin,
   Upload,
+  Pencil,
+  X,
+  Check,
 } from "lucide-react";
 import styles from "./page.module.css";
 
@@ -50,6 +53,32 @@ function AdminContent() {
   const [rawJsonText, setRawJsonText] = useState("");
   const [jsonError, setJsonError] = useState("");
   const [uploadingTarget, setUploadingTarget] = useState(null);
+
+  // Project Modal State (Tambah & Edit Proyek)
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [projectModalMode, setProjectModalMode] = useState("add"); // "add" | "edit"
+  const [editingProjectIndex, setEditingProjectIndex] = useState(null);
+  const [projectFormData, setProjectFormData] = useState({
+    id: "",
+    tag: "",
+    name: "",
+    desc: "",
+    url: "",
+    href: "",
+    image: "",
+    pinned: false,
+  });
+
+  // Close modal on Escape
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && projectModalOpen) {
+        setProjectModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [projectModalOpen]);
 
   // Sync tab with URL parameter
   useEffect(() => {
@@ -139,7 +168,10 @@ function AdminContent() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("folder", projectIndex !== null ? "projects" : "personal");
+      formData.append(
+        "folder",
+        projectIndex !== null || targetType === "modal-project" ? "projects" : "personal"
+      );
 
       const res = await fetch("/api/admin/upload", {
         method: "POST",
@@ -151,7 +183,9 @@ function AdminContent() {
         throw new Error(result.message || "Gagal mengunggah gambar");
       }
 
-      if (projectIndex !== null) {
+      if (targetType === "modal-project") {
+        setProjectFormData((prev) => ({ ...prev, image: result.url }));
+      } else if (projectIndex !== null) {
         updateProject(projectIndex, "image", result.url);
       } else {
         updatePersonal(targetType, result.url);
@@ -223,29 +257,109 @@ function AdminContent() {
     });
   };
 
-  const addProject = () => {
-    const newProjectItem = {
-      id: String(data.projects.length + 1).padStart(2, "0"),
+  const handleOpenAddProject = () => {
+    // Cari ID terbesar yang ada agar tidak duplikat
+    const maxId = (data?.projects || []).reduce((max, proj) => {
+      const num = parseInt(proj.id, 10);
+      return !isNaN(num) && num > max ? num : max;
+    }, 0);
+    const nextId = String(maxId + 1).padStart(2, "0");
+
+    setProjectFormData({
+      id: nextId,
       tag: "Web App",
-      name: "Nama Proyek Baru",
-      desc: "Deskripsi singkat mengenai fungsionalitas dan fitur proyek.",
-      url: "project.yopa.dev",
-      href: "https://project.yopa.dev",
-      image: "/images/projects/katalis.png",
+      name: "",
+      desc: "",
+      url: "",
+      href: "",
+      image: "",
       pinned: false,
-    };
-    setData((prev) => ({
-      ...prev,
-      projects: [...prev.projects, newProjectItem],
-    }));
+    });
+    setEditingProjectIndex(null);
+    setProjectModalMode("add");
+    setProjectModalOpen(true);
+  };
+
+  const handleOpenEditProject = (index) => {
+    const proj = data.projects[index];
+    if (!proj) return;
+    setProjectFormData({
+      id: proj.id || "",
+      tag: proj.tag || "",
+      name: proj.name || "",
+      desc: proj.desc || "",
+      url: proj.url || "",
+      href: proj.href || "",
+      image: proj.image || "",
+      pinned: Boolean(proj.pinned),
+    });
+    setEditingProjectIndex(index);
+    setProjectModalMode("edit");
+    setProjectModalOpen(true);
+  };
+
+  const handleSaveProjectModal = (e) => {
+    if (e) e.preventDefault();
+    if (!projectFormData.name.trim()) {
+      showStatus("error", "Nama proyek wajib diisi!");
+      return;
+    }
+
+    // Validasi agar tidak ada nomor ID yang duplikat
+    const inputId = projectFormData.id?.trim();
+    if (inputId) {
+      const isDuplicate = (data?.projects || []).some((p, i) => {
+        if (projectModalMode === "edit" && i === editingProjectIndex) return false;
+        return p.id && p.id.trim() === inputId;
+      });
+      if (isDuplicate) {
+        showStatus(
+          "error",
+          `Nomor ID "${inputId}" sudah digunakan oleh proyek lain. Harap gunakan ID yang unik.`
+        );
+        return;
+      }
+    }
+
+    if (projectModalMode === "edit" && editingProjectIndex !== null) {
+      setData((prev) => {
+        const newProjects = [...prev.projects];
+        newProjects[editingProjectIndex] = { ...projectFormData };
+        return { ...prev, projects: newProjects };
+      });
+      showStatus("success", `✓ Proyek "${projectFormData.name}" berhasil diperbarui.`);
+    } else {
+      setData((prev) => ({
+        ...prev,
+        projects: [...prev.projects, { ...projectFormData }],
+      }));
+      showStatus("success", `✓ Proyek "${projectFormData.name}" berhasil ditambahkan.`);
+    }
+
+    setProjectModalOpen(false);
+  };
+
+  const toggleProjectPin = (index, e) => {
+    if (e) e.stopPropagation();
+    setData((prev) => {
+      const newProjects = [...prev.projects];
+      const newStatus = !newProjects[index].pinned;
+      newProjects[index] = { ...newProjects[index], pinned: newStatus };
+      return { ...prev, projects: newProjects };
+    });
+    const projName = data.projects[index]?.name || "Proyek";
+    const statusText = !data.projects[index]?.pinned ? "di-pin ke beranda" : "dilepas dari pin";
+    showStatus("success", `✓ ${projName} ${statusText}.`);
   };
 
   const removeProject = (index) => {
-    if (!confirm("Hapus proyek ini?")) return;
+    const projName = data.projects[index]?.name || "proyek ini";
+    if (!confirm(`Hapus ${projName}?`)) return;
     setData((prev) => ({
       ...prev,
       projects: prev.projects.filter((_, i) => i !== index),
     }));
+    showStatus("success", `✓ Proyek berhasil dihapus.`);
   };
 
   // --- Handlers for About Stats & Skills ---
@@ -742,175 +856,148 @@ function AdminContent() {
             <div className={styles.sectionHeaderBetween}>
               <div>
                 <h2>Daftar Proyek (Portfolio)</h2>
-                <p>Kelola item proyek dengan gambar preview 16:9.</p>
+                <p>
+                  Kelola portofolio karya digital, aplikasi web, dan integrasi hardware ({data.projects.length} proyek).
+                </p>
               </div>
-              <button onClick={addProject} className={styles.addBtn}>
+              <button
+                type="button"
+                onClick={handleOpenAddProject}
+                className={styles.addBtn}
+              >
                 <Plus size={14} />
-                <span>Tambah Proyek</span>
+                <span>Tambah Proyek Baru</span>
               </button>
             </div>
 
-            <div className={styles.itemsList}>
-              {data.projects.map((proj, index) => (
-                <div key={index} className={styles.cardItem}>
-                  <div className={styles.cardItemHeader}>
-                    <div className={styles.cardItemTitle}>
-                      <span className={styles.itemBadge}>#{proj.id || index + 1}</span>
-                      <strong>{proj.name || "Nama Proyek"}</strong>
-                      {proj.pinned && (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "4px",
-                            fontSize: "10px",
-                            fontWeight: "600",
-                            padding: "2px 8px",
-                            borderRadius: "12px",
-                            background: "rgba(232, 255, 90, 0.15)",
-                            color: "var(--accent, #e8ff5a)",
-                            border: "1px solid rgba(232, 255, 90, 0.3)",
-                            marginLeft: "8px",
+            {/* Grid of project cards */}
+            {data.projects.length === 0 ? (
+              <div className={styles.emptyProjectsState}>
+                <p>Belum ada proyek yang ditambahkan.</p>
+                <button
+                  type="button"
+                  onClick={handleOpenAddProject}
+                  className={styles.addBtn}
+                  style={{ marginTop: "14px" }}
+                >
+                  <Plus size={14} />
+                  <span>Tambah Proyek Pertama</span>
+                </button>
+              </div>
+            ) : (
+              <div className={styles.projectGridAdmin}>
+                {data.projects.map((proj, index) => (
+                  <div
+                    key={proj.id ? `${proj.id}-${index}` : `admin-proj-${index}`}
+                    className={styles.adminProjectCard}
+                  >
+                    {/* Image Thumbnail & Badges */}
+                    <div className={styles.adminProjectCardImgWrap}>
+                      {proj.image ? (
+                        <img
+                          src={proj.image}
+                          alt={proj.name}
+                          className={styles.adminProjectCardImg}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
                           }}
-                        >
-                          <Pin size={10} /> Pinned
+                        />
+                      ) : null}
+                      <div className={styles.adminProjectCardOverlay} />
+
+                      {/* Top Badges */}
+                      <div className={styles.adminProjectCardBadgeGroup}>
+                        <span className={styles.adminProjectCardId}>
+                          #{proj.id || index + 1}
+                        </span>
+                        {proj.pinned && (
+                          <span className={styles.adminProjectCardPinnedBadge}>
+                            <Pin size={10} />
+                            <span>Pinned</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Bottom Tag */}
+                      {proj.tag && (
+                        <span className={styles.adminProjectCardTagBadge}>
+                          {proj.tag}
                         </span>
                       )}
                     </div>
-                    <button
-                      onClick={() => removeProject(index)}
-                      className={styles.deleteBtn}
-                    >
-                      <Trash2 size={13} />
-                      <span>Hapus</span>
-                    </button>
-                  </div>
 
-                  <div className={styles.formGrid3}>
-                    <div className={styles.fieldGroup}>
-                      <label>Nomor Urut ID</label>
-                      <input
-                        type="text"
-                        value={proj.id || ""}
-                        onChange={(e) => updateProject(index, "id", e.target.value)}
-                      />
-                    </div>
+                    {/* Card Content */}
+                    <div className={styles.adminProjectCardBody}>
+                      <h3
+                        className={styles.adminProjectCardTitle}
+                        title={proj.name}
+                      >
+                        {proj.name || "Tanpa Judul"}
+                      </h3>
+                      <p className={styles.adminProjectCardDesc}>
+                        {proj.desc || "Tidak ada deskripsi proyek."}
+                      </p>
 
-                    <div className={styles.fieldGroup}>
-                      <label>Kategori / Tag</label>
-                      <input
-                        type="text"
-                        value={proj.tag || ""}
-                        onChange={(e) => updateProject(index, "tag", e.target.value)}
-                      />
-                    </div>
-
-                    <div className={styles.fieldGroup}>
-                      <label>Nama Proyek</label>
-                      <input
-                        type="text"
-                        value={proj.name || ""}
-                        onChange={(e) => updateProject(index, "name", e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.fieldGroup}>
-                    <label>Deskripsi Proyek</label>
-                    <textarea
-                      rows={2}
-                      value={proj.desc || ""}
-                      onChange={(e) => updateProject(index, "desc", e.target.value)}
-                    />
-                  </div>
-
-                  <div className={styles.formGrid2}>
-                    <div className={styles.fieldGroup}>
-                      <label>Teks Display URL</label>
-                      <input
-                        type="text"
-                        value={proj.url || ""}
-                        onChange={(e) => updateProject(index, "url", e.target.value)}
-                      />
-                    </div>
-
-                    <div className={styles.fieldGroup}>
-                      <label>Link Target (Href)</label>
-                      <input
-                        type="text"
-                        value={proj.href || ""}
-                        onChange={(e) => updateProject(index, "href", e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.uploadFieldWrap} style={{ marginTop: "12px" }}>
-                    <label>Gambar Preview Proyek (16:9 / 16:10)</label>
-                    <div className={styles.uploadRow}>
-                      <div className={styles.uploadPreviewBox} style={{ width: "96px", height: "60px" }}>
-                        {proj.image ? (
-                          <img
-                            src={proj.image}
-                            alt="Project Preview"
-                            className={styles.uploadPreviewImg}
-                            onError={(e) => {
-                              e.currentTarget.style.display = "none";
-                            }}
-                          />
-                        ) : (
-                          <span className={styles.uploadPreviewEmpty}>No Preview</span>
-                        )}
+                      <div className={styles.adminProjectCardMeta}>
+                        <span className={styles.adminProjectCardUrl}>
+                          {proj.url || proj.href || "—"}
+                        </span>
                       </div>
-                      <div className={styles.uploadInputWrap}>
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                          <input
-                            type="text"
-                            placeholder="/images/projects/nama-proyek.png"
-                            value={proj.image || ""}
-                            onChange={(e) => updateProject(index, "image", e.target.value)}
-                            style={{ flex: 1 }}
-                          />
-                          <label
-                            className={`${styles.uploadBtn} ${
-                              uploadingTarget === `project-${index}` ? styles.uploadBtnDisabled : ""
-                            }`}
+
+                      {/* Card Action Buttons */}
+                      <div className={styles.adminProjectCardActions}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditProject(index)}
+                          className={styles.adminCardBtnEdit}
+                          title="Edit Proyek di Modal"
+                        >
+                          <Pencil size={12} />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => toggleProjectPin(index, e)}
+                          className={`${styles.adminCardBtnPin} ${
+                            proj.pinned ? styles.adminCardBtnPinActive : ""
+                          }`}
+                          title={
+                            proj.pinned
+                              ? "Lepas Pin dari Beranda"
+                              : "Pin ke Halaman Utama"
+                          }
+                        >
+                          <Pin size={12} />
+                          <span>{proj.pinned ? "Pinned" : "Pin"}</span>
+                        </button>
+
+                        {proj.href && (
+                          <a
+                            href={proj.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={styles.adminCardBtnLink}
+                            title="Buka Link Proyek"
                           >
-                            <Upload size={13} />
-                            <span>
-                              {uploadingTarget === `project-${index}`
-                                ? "Mengunggah..."
-                                : "Upload Gambar"}
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className={styles.hiddenFileInput}
-                              disabled={uploadingTarget === `project-${index}`}
-                              onChange={(e) => handleImageUpload(e, "project", index)}
-                            />
-                          </label>
-                        </div>
-                        <span className={styles.fieldHint}>Tersimpan otomatis ke /public/images/projects/</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => removeProject(index)}
+                          className={styles.adminCardBtnDelete}
+                          title="Hapus Proyek"
+                        >
+                          <Trash2 size={12} />
+                        </button>
                       </div>
                     </div>
                   </div>
-
-                  <div className={styles.fieldGroupCheckbox} style={{ marginTop: "12px" }}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(proj.pinned)}
-                        onChange={(e) => updateProject(index, "pinned", e.target.checked)}
-                      />
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                        <Pin size={13} color={proj.pinned ? "var(--accent, #e8ff5a)" : "#666"} />
-                        <span>Pin ke Halaman Utama (Tampilkan di Beranda — Prioritas Max 3 Proyek)</span>
-                      </span>
-                    </label>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1216,6 +1303,276 @@ function AdminContent() {
           </div>
         )}
       </div>
+
+      {/* ─── MODAL POPUP: TAMBAH / EDIT PROYEK ─── */}
+      {projectModalOpen && (
+        <div
+          className={styles.modalOverlay}
+          onClick={() => setProjectModalOpen(false)}
+        >
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className={styles.modalHeader}>
+              <div className={styles.modalTitle}>
+                <Layers size={18} color="var(--accent, #e8ff5a)" />
+                <h3>
+                  {projectModalMode === "edit"
+                    ? `Edit Proyek #${projectFormData.id || ""}`
+                    : "Tambah Proyek Baru"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProjectModalOpen(false)}
+                className={styles.modalCloseBtn}
+                aria-label="Tutup Modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Form Body */}
+            <form onSubmit={handleSaveProjectModal}>
+              <div className={styles.modalBody}>
+                <div className={styles.formGrid2}>
+                  <div className={styles.fieldGroup}>
+                    <label>Nomor Urut ID</label>
+                    <input
+                      type="text"
+                      placeholder="01"
+                      value={projectFormData.id}
+                      onChange={(e) =>
+                        setProjectFormData({
+                          ...projectFormData,
+                          id: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label>Kategori / Tag</label>
+                    <input
+                      type="text"
+                      placeholder="Web App, IoT Integration"
+                      value={projectFormData.tag}
+                      onChange={(e) =>
+                        setProjectFormData({
+                          ...projectFormData,
+                          tag: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label>Nama Proyek *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: PH Monitor — Admin Dashboard"
+                    value={projectFormData.name}
+                    onChange={(e) =>
+                      setProjectFormData({
+                        ...projectFormData,
+                        name: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label>Deskripsi Proyek</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Tuliskan gambaran umum, fungsionalitas, atau teknologi proyek..."
+                    value={projectFormData.desc}
+                    onChange={(e) =>
+                      setProjectFormData({
+                        ...projectFormData,
+                        desc: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className={styles.formGrid2}>
+                  <div className={styles.fieldGroup}>
+                    <label>Teks Display URL</label>
+                    <input
+                      type="text"
+                      placeholder="ph-monitor.nlabs.id/admin"
+                      value={projectFormData.url}
+                      onChange={(e) =>
+                        setProjectFormData({
+                          ...projectFormData,
+                          url: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label>Link Target (Href)</label>
+                    <input
+                      type="text"
+                      placeholder="https://ph-monitor.nlabs.id/admin"
+                      value={projectFormData.href}
+                      onChange={(e) =>
+                        setProjectFormData({
+                          ...projectFormData,
+                          href: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {/* Upload Image in Modal */}
+                <div className={styles.uploadFieldWrap}>
+                  <label>Gambar Preview Proyek (16:9 / 16:10)</label>
+                  <div className={styles.uploadRow}>
+                    <div
+                      className={styles.uploadPreviewBox}
+                      style={{ width: "100px", height: "64px" }}
+                    >
+                      {projectFormData.image ? (
+                        <img
+                          src={projectFormData.image}
+                          alt="Preview"
+                          className={styles.uploadPreviewImg}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <span className={styles.uploadPreviewEmpty}>
+                          No Preview
+                        </span>
+                      )}
+                    </div>
+                    <div className={styles.uploadInputWrap}>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "8px",
+                          alignItems: "center",
+                        }}
+                      >
+                        <input
+                          type="text"
+                          placeholder="/images/projects/nama-gambar.png"
+                          value={projectFormData.image}
+                          onChange={(e) =>
+                            setProjectFormData({
+                              ...projectFormData,
+                              image: e.target.value,
+                            })
+                          }
+                          style={{ flex: 1 }}
+                        />
+                        <label
+                          className={`${styles.uploadBtn} ${
+                            uploadingTarget === "modal-project"
+                              ? styles.uploadBtnDisabled
+                              : ""
+                          }`}
+                        >
+                          <Upload size={13} />
+                          <span>
+                            {uploadingTarget === "modal-project"
+                              ? "Mengunggah..."
+                              : "Upload Gambar"}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className={styles.hiddenFileInput}
+                            disabled={uploadingTarget === "modal-project"}
+                            onChange={(e) =>
+                              handleImageUpload(e, "modal-project")
+                            }
+                          />
+                        </label>
+                      </div>
+                      <span className={styles.fieldHint}>
+                        Tersimpan otomatis ke folder /public/images/projects/
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pin Checkbox */}
+                <div
+                  className={styles.fieldGroupCheckbox}
+                  style={{
+                    marginTop: "4px",
+                    padding: "12px 14px",
+                    background: "#161616",
+                    borderRadius: "8px",
+                    border: "1px solid #222",
+                  }}
+                >
+                  <label style={{ cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(projectFormData.pinned)}
+                      onChange={(e) =>
+                        setProjectFormData({
+                          ...projectFormData,
+                          pinned: e.target.checked,
+                        })
+                      }
+                    />
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "8px",
+                      }}
+                    >
+                      <Pin
+                        size={14}
+                        color={
+                          projectFormData.pinned
+                            ? "var(--accent, #e8ff5a)"
+                            : "#666"
+                        }
+                      />
+                      <span>
+                        Pin ke Halaman Utama (Tampilkan di Beranda — Prioritas Max 3 Proyek)
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className={styles.modalFooter}>
+                <button
+                  type="button"
+                  onClick={() => setProjectModalOpen(false)}
+                  className={styles.modalCancelBtn}
+                >
+                  Batal
+                </button>
+                <button type="submit" className={styles.modalSubmitBtn}>
+                  <Check size={14} />
+                  <span>
+                    {projectModalMode === "edit"
+                      ? "Perbarui Proyek"
+                      : "Tambahkan Proyek"}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -65,9 +65,9 @@ export default function Services() {
 
         {/* 1 Row on Laptop/Desktop (3 columns), 1 Column on Mobile */}
         <div className={styles.grid}>
-          {featuredProjects.map((p) => (
+          {featuredProjects.map((p, index) => (
             <a
-              key={p.id}
+              key={p.id ? `${p.id}-${index}` : `feat-${index}`}
               href={p.href || `/projects#project-${p.id}`}
               target={p.href ? "_blank" : "_self"}
               rel={p.href ? "noreferrer" : undefined}
