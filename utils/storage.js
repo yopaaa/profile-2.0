@@ -4,15 +4,12 @@ import {
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { unstable_cache } from "next/cache";
-import fs from "fs/promises";
-import path from "path";
+import localFallbackData from "../data/data.json";
 
 export const CONTENT_CACHE_TAG = "portfolio-content";
 export const CONTENT_KEY = process.env.S3_CONTENT_KEY || "data.json";
 const CONTENT_CACHE_TTL_SEC = Number(process.env.CONTENT_CACHE_TTL_SEC || 3600);
 const MEMORY_TTL_MS = Math.max(0, CONTENT_CACHE_TTL_SEC) * 1000;
-
-const LOCAL_DATA_PATH = path.join(process.cwd(), "data", "data.json");
 
 // In-memory cache per Worker isolate / Node process supaya tidak terus hit R2
 let memoryCache = {
@@ -75,8 +72,7 @@ export function getPublicUrl(key) {
 }
 
 async function readLocalFallback() {
-  const raw = await fs.readFile(LOCAL_DATA_PATH, "utf8");
-  return JSON.parse(raw);
+  return JSON.parse(JSON.stringify(localFallbackData));
 }
 
 export async function getContentRaw() {

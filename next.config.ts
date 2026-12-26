@@ -35,7 +35,8 @@ if (process.env.S3_PUBLIC_URL) {
 
 const nextConfig: NextConfig = {
   images: {
-    unoptimized: process.env.NODE_ENV === "development",
+    // Cloudflare Workers tidak memiliki Sharp optimizer bawaan Next.js
+    unoptimized: true,
     remotePatterns,
   },
 };
