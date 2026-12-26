@@ -1,11 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import nextEnv from "@next/env";
-import {
-  S3Client,
-  HeadObjectCommand,
-  PutObjectCommand,
-} from "@aws-sdk/client-s3";
+import { AwsClient } from "aws4fetch";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
@@ -27,22 +23,29 @@ for (const key of required) {
   }
 }
 
+const endpoint = process.env.S3_ENDPOINT.replace(/\/+$/, "");
 const bucket = process.env.S3_BUCKET;
 const contentKey = process.env.S3_CONTENT_KEY || "data.json";
-const publicBase = (
-  process.env.S3_PUBLIC_URL ||
-  `${process.env.S3_ENDPOINT.replace(/\/+$/, "")}/${bucket}`
-).replace(/\/+$/, "");
+const publicBase = (process.env.S3_PUBLIC_URL || `${endpoint}/${bucket}`).replace(
+  /\/+$/,
+  ""
+);
 
-const client = new S3Client({
+const client = new AwsClient({
+  accessKeyId: process.env.S3_ACCESS_KEY_ID,
+  secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+  service: "s3",
   region: process.env.S3_REGION || "auto",
-  endpoint: process.env.S3_ENDPOINT,
-  forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY_ID,
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-  },
 });
+
+function objectUrl(key) {
+  const encodedKey = key
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return `${endpoint}/${bucket}/${encodedKey}`;
+}
 
 const MIME = {
   ".png": "image/png",
@@ -54,15 +57,10 @@ const MIME = {
 };
 
 async function exists(key) {
-  try {
-    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
-    return true;
-  } catch (err) {
-    if (err?.name === "NotFound" || err?.$metadata?.httpStatusCode === 404) {
-      return false;
-    }
-    throw err;
-  }
+  const res = await client.fetch(objectUrl(key), { method: "HEAD" });
+  if (res.status === 404) return false;
+  if (res.ok) return true;
+  throw new Error(`HEAD ${key} failed: HTTP ${res.status}`);
 }
 
 async function listFilesRecursive(dir) {
@@ -86,22 +84,26 @@ async function seedImages() {
   let skipped = 0;
 
   for (const filePath of files) {
-    const rel = path.relative(path.join(process.cwd(), "public"), filePath).replace(/\\/g, "/");
+    const rel = path
+      .relative(path.join(process.cwd(), "public"), filePath)
+      .replace(/\\/g, "/");
     if (!FORCE && (await exists(rel))) {
       skipped++;
       continue;
     }
     const ext = path.extname(filePath).toLowerCase();
     const buffer = await fs.readFile(filePath);
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: rel,
-        Body: buffer,
-        ContentType: MIME[ext] || "application/octet-stream",
-        CacheControl: "public, max-age=31536000, immutable",
-      })
-    );
+    const res = await client.fetch(objectUrl(rel), {
+      method: "PUT",
+      headers: {
+        "Content-Type": MIME[ext] || "application/octet-stream",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+      body: buffer,
+    });
+    if (!res.ok) {
+      throw new Error(`Upload ${rel} failed: HTTP ${res.status}`);
+    }
     console.log(`Uploaded image: ${rel}`);
     uploaded++;
   }
@@ -135,28 +137,37 @@ function rewriteImageUrls(data) {
 
 async function seedContent() {
   if (!FORCE && (await exists(contentKey))) {
-    console.log(`Object "${contentKey}" sudah ada di bucket "${bucket}". Lewati (gunakan --force untuk menimpa).`);
+    console.log(
+      `Object "${contentKey}" sudah ada di bucket "${bucket}". Lewati (gunakan --force untuk menimpa).`
+    );
     return;
   }
 
-  const raw = await fs.readFile(path.join(process.cwd(), "data", "data.json"), "utf8");
+  const raw = await fs.readFile(
+    path.join(process.cwd(), "data", "data.json"),
+    "utf8"
+  );
   let data = JSON.parse(raw);
 
   if (WITH_IMAGES) {
     data = rewriteImageUrls(data);
   }
 
-  await client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: contentKey,
-      Body: JSON.stringify(data, null, 2),
-      ContentType: "application/json; charset=utf-8",
-      CacheControl: "public, max-age=60, s-maxage=3600",
-    })
-  );
+  const res = await client.fetch(objectUrl(contentKey), {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=60, s-maxage=3600",
+    },
+    body: JSON.stringify(data, null, 2),
+  });
+  if (!res.ok) {
+    throw new Error(`Upload ${contentKey} failed: HTTP ${res.status}`);
+  }
 
-  console.log(`Seeded "${contentKey}" ke bucket "${bucket}" (${publicBase}/${contentKey})`);
+  console.log(
+    `Seeded "${contentKey}" ke bucket "${bucket}" (${publicBase}/${contentKey})`
+  );
 }
 
 async function main() {

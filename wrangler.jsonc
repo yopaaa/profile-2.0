@@ -10,14 +10,15 @@
   },
   "observability": {
     "enabled": true
+  },
+  // Hanya nilai default generik (non-sensitif) di repo publik.
+  // Semua endpoint, bucket, email, dan secret ditaruh sebagai tipe **Secret**
+  // di Cloudflare Dashboard -> Runtime variables and secrets
+  // (tipe Secret tidak akan terhapus saat `wrangler deploy` berjalan ulang).
+  "vars": {
+    "S3_REGION": "auto",
+    "S3_FORCE_PATH_STYLE": "false",
+    "S3_CONTENT_KEY": "data.json",
+    "CONTENT_CACHE_TTL_SEC": "3600"
   }
-  // Opsional: jika memakai R2 Incremental Cache di open-next.config.ts,
-  // uncomment bagian r2_buckets di bawah dan sesuaikan bucket_name:
-  // ,
-  // "r2_buckets": [
-  //   {
-  //     "binding": "NEXT_INC_CACHE_R2_BUCKET",
-  //     "bucket_name": "portfolio-next-cache"
-  //   }
-  // ]
 }

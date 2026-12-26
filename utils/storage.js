@@ -1,8 +1,4 @@
-import {
-  S3Client,
-  GetObjectCommand,
-  PutObjectCommand,
-} from "@aws-sdk/client-s3";
+import { AwsClient } from "aws4fetch";
 import { unstable_cache } from "next/cache";
 import localFallbackData from "../data/data.json";
 
@@ -31,6 +27,7 @@ export function isS3Configured() {
 }
 
 let cachedClient = null;
+let cachedClientKey = "";
 
 export function getS3Client() {
   if (!isS3Configured()) {
@@ -39,18 +36,15 @@ export function getS3Client() {
     );
   }
 
-  if (!cachedClient) {
-    cachedClient = new S3Client({
+  const key = `${process.env.S3_ACCESS_KEY_ID}|${process.env.S3_REGION || "auto"}`;
+  if (!cachedClient || cachedClientKey !== key) {
+    cachedClient = new AwsClient({
+      accessKeyId: process.env.S3_ACCESS_KEY_ID,
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+      service: "s3",
       region: process.env.S3_REGION || "auto",
-      endpoint: process.env.S3_ENDPOINT,
-      forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
-      requestChecksumCalculation: "WHEN_REQUIRED",
-      responseChecksumValidation: "WHEN_REQUIRED",
-      credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID,
-        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-      },
     });
+    cachedClientKey = key;
   }
 
   return cachedClient;
@@ -58,6 +52,22 @@ export function getS3Client() {
 
 export function getBucketName() {
   return process.env.S3_BUCKET;
+}
+
+function getObjectApiUrl(key) {
+  const endpoint = process.env.S3_ENDPOINT.replace(/\/+$/, "");
+  const bucket = getBucketName();
+  const cleanKey = key.replace(/^\/+/, "");
+
+  // Encode setiap segmen path tapi tetap pertahankan '/'
+  const encodedKey = cleanKey
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+
+  // Cloudflare R2 dan MinIO sama-sama mendukung path-style:
+  // https://<endpoint>/<bucket>/<key>
+  return `${endpoint}/${bucket}/${encodedKey}`;
 }
 
 export function getPublicUrl(key) {
@@ -82,44 +92,37 @@ export async function getContentRaw() {
     return readLocalFallback();
   }
 
-  try {
-    const client = getS3Client();
-    const res = await client.send(
-      new GetObjectCommand({
-        Bucket: getBucketName(),
-        Key: CONTENT_KEY,
-      })
-    );
+  const client = getS3Client();
+  const res = await client.fetch(getObjectApiUrl(CONTENT_KEY), {
+    method: "GET",
+  });
 
-    const body =
-      typeof res.Body?.transformToString === "function"
-        ? await res.Body.transformToString("utf-8")
-        : await new Response(res.Body).text();
-    return JSON.parse(body);
-  } catch (err) {
-    // Jika object data.json belum pernah ada di bucket, auto-seed dari data/data.json lokal
-    if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) {
-      const localData = await readLocalFallback();
-      try {
-        await saveContent(localData);
-        console.info(
-          `[storage] Object "${CONTENT_KEY}" belum ada di bucket "${getBucketName()}". Auto-seed dari data/data.json berhasil.`
-        );
-      } catch (seedErr) {
-        console.warn(
-          `[storage] Auto-seed ke bucket "${getBucketName()}" gagal (${seedErr.message}). Menggunakan fallback lokal.`
-        );
-      }
-      return localData;
+  if (res.status === 404) {
+    // Auto-seed dari data/data.json lokal jika object belum ada di bucket
+    const localData = await readLocalFallback();
+    try {
+      await saveContent(localData);
+      console.info(
+        `[storage] Object "${CONTENT_KEY}" belum ada di bucket "${getBucketName()}". Auto-seed dari data/data.json berhasil.`
+      );
+    } catch (seedErr) {
+      console.warn(
+        `[storage] Auto-seed ke bucket "${getBucketName()}" gagal (${seedErr.message}). Menggunakan fallback lokal.`
+      );
     }
-    throw err;
+    return localData;
   }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Gagal GET "${CONTENT_KEY}" dari S3/R2 (HTTP ${res.status}): ${errText.slice(0, 200)}`
+    );
+  }
+
+  return res.json();
 }
 
-/**
- * Ambil data portofolio dengan cache Next.js (tag: 'portfolio-content').
- * Otomatis di-invalidate saat admin menyimpan perubahan di /api/admin/content.
- */
 const getCachedContentFromStore = unstable_cache(
   async () => {
     try {
@@ -162,17 +165,22 @@ export async function saveContent(data) {
   const client = getS3Client();
   const body = JSON.stringify(data, null, 2);
 
-  await client.send(
-    new PutObjectCommand({
-      Bucket: getBucketName(),
-      Key: CONTENT_KEY,
-      Body: body,
-      ContentType: "application/json; charset=utf-8",
-      CacheControl: "public, max-age=60, s-maxage=3600",
-    })
-  );
+  const res = await client.fetch(getObjectApiUrl(CONTENT_KEY), {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=60, s-maxage=3600",
+    },
+    body,
+  });
 
-  // Langsung perbarui in-memory cache agar instance ini tidak perlu fetch ulang ke R2
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Gagal PUT "${CONTENT_KEY}" ke S3/R2 (HTTP ${res.status}): ${errText.slice(0, 200)}`
+    );
+  }
+
   memoryCache = {
     data,
     expiresAt: Date.now() + MEMORY_TTL_MS,
@@ -185,15 +193,21 @@ export async function uploadFile({ key, buffer, contentType }) {
   const client = getS3Client();
   const cleanKey = key.replace(/^\/+/, "");
 
-  await client.send(
-    new PutObjectCommand({
-      Bucket: getBucketName(),
-      Key: cleanKey,
-      Body: buffer,
-      ContentType: contentType || "application/octet-stream",
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
+  const res = await client.fetch(getObjectApiUrl(cleanKey), {
+    method: "PUT",
+    headers: {
+      "Content-Type": contentType || "application/octet-stream",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+    body: buffer,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Gagal upload "${cleanKey}" ke S3/R2 (HTTP ${res.status}): ${errText.slice(0, 200)}`
+    );
+  }
 
   return { key: cleanKey, url: getPublicUrl(cleanKey) };
 }
