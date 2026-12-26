@@ -1,6 +1,6 @@
 services:
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: profile-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -13,24 +13,23 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:latest
     container_name: profile-minio-init
     depends_on:
       minio:
         condition: service_healthy
     environment:
       S3_BUCKET: ${S3_BUCKET:-portfolio}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      MC_HOST_local: http://${S3_ACCESS_KEY_ID:-minioadmin}:${S3_SECRET_ACCESS_KEY:-minioadmin}@minio:9000
     entrypoint: >
       /bin/sh -c "
-      mc alias set local http://minio:9000 $${S3_ACCESS_KEY_ID} $${S3_SECRET_ACCESS_KEY};
+      sleep 2;
       mc mb --ignore-existing local/$${S3_BUCKET};
       mc anonymous set download local/$${S3_BUCKET};
       echo 'MinIO bucket ready: '$${S3_BUCKET};

@@ -84,12 +84,20 @@ export async function getContentRaw() {
     const body = await res.Body.transformToString("utf-8");
     return JSON.parse(body);
   } catch (err) {
-    // Jika object data.json belum pernah di-upload ke bucket atau storage lokal belum nyala
+    // Jika object data.json belum pernah ada di bucket, auto-seed dari data/data.json lokal
     if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) {
-      console.warn(
-        `[storage] Object "${CONTENT_KEY}" belum ada di bucket "${getBucketName()}". Fallback ke data/data.json lokal.`
-      );
-      return readLocalFallback();
+      const localData = await readLocalFallback();
+      try {
+        await saveContent(localData);
+        console.info(
+          `[storage] Object "${CONTENT_KEY}" belum ada di bucket "${getBucketName()}". Auto-seed dari data/data.json berhasil.`
+        );
+      } catch (seedErr) {
+        console.warn(
+          `[storage] Auto-seed ke bucket "${getBucketName()}" gagal (${seedErr.message}). Menggunakan fallback lokal.`
+        );
+      }
+      return localData;
     }
     throw err;
   }
