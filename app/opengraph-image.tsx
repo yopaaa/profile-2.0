@@ -16,7 +16,7 @@ export default async function Image() {
     .replace(/^https?:\/\//, "")
     .replace(/\/+$/, "");
 
-  const skills = (about?.skills || []).slice(0, 5);
+  const skills: string[] = (about?.skills || []).slice(0, 5);
 
   return new ImageResponse(
     (
@@ -127,7 +127,7 @@ export default async function Image() {
           </div>
 
           <div style={{ display: "flex", gap: "12px" }}>
-            {skills.map((skill) => (
+            {skills.map((skill: string) => (
               <div
                 key={skill}
                 style={{
