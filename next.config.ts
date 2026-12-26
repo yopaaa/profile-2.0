@@ -1,10 +1,6 @@
 import type { NextConfig } from "next";
 
 const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
-  {
-    protocol: "https",
-    hostname: "nwqca40wjnkzdrmj.public.blob.vercel-storage.com",
-  },
   // Local MinIO (default docker-compose)
   {
     protocol: "http",
