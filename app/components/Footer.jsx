@@ -25,7 +25,12 @@ export default function Footer({ personal = {} }) {
           <a href="#about" className={styles.link}>About</a>
           <a href="#experience" className={styles.link}>Experience</a>
           <a href="#services" className={styles.link}>Portfolio</a>
-          <a href="mailto:hello@yopaaa.dev" className={styles.link}>Contact</a>
+          <a
+            href={personal?.email ? `mailto:${personal.email}` : "#social"}
+            className={styles.link}
+          >
+            Contact
+          </a>
         </div>
       </div>
 

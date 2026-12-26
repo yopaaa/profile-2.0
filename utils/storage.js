@@ -138,7 +138,8 @@ const getCachedContentFromStore = unstable_cache(
   ["portfolio-content-cache"],
   {
     tags: [CONTENT_CACHE_TAG],
-    revalidate: CONTENT_CACHE_TTL_SEC,
+    // unstable_cache wajib revalidate > 0 (atau false), tidak boleh 0
+    revalidate: CONTENT_CACHE_TTL_SEC > 0 ? CONTENT_CACHE_TTL_SEC : 1,
   }
 );
 
@@ -146,8 +147,21 @@ const getCachedContentFromStore = unstable_cache(
  * Ambil data portofolio dengan 2 lapis cache:
  * 1. In-memory cache (di RAM Worker/process, ~0ms, 0 request ke R2)
  * 2. Next.js Data Cache (unstable_cache, tag: 'portfolio-content')
+ * Jika CONTENT_CACHE_TTL_SEC <= 0, bypass semua cache dan langsung ambil terbaru dari S3/R2.
  */
 export async function getContent() {
+  if (CONTENT_CACHE_TTL_SEC <= 0) {
+    try {
+      return await getContentRaw();
+    } catch (err) {
+      console.error(
+        "[storage] Gagal membaca dari S3/R2, fallback ke data/data.json lokal:",
+        err.message
+      );
+      return readLocalFallback();
+    }
+  }
+
   const now = Date.now();
   if (memoryCache.data && now < memoryCache.expiresAt) {
     return memoryCache.data;

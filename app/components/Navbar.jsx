@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./styles/Navbar.module.css";
 
-const navLinks = [
-  { name: "About", href: "/#about" },
-  { name: "Experience", href: "/#experience" },
-  { name: "Portfolio", href: "/#services" },
-  { name: "Contact", href: "mailto:hello@yopaaa.dev" },
-];
-
-export default function Navbar() {
+export default function Navbar({ personal = {} }) {
   const navRef = useRef(null);
   const [scrollPct, setScrollPct] = useState(0);
+  const contactHref = personal?.email ? `mailto:${personal.email}` : "/#social";
+  const navLinks = [
+    { name: "About", href: "/#about" },
+    { name: "Experience", href: "/#experience" },
+    { name: "Portfolio", href: "/#services" },
+    { name: "Contact", href: contactHref },
+  ];
 
   useEffect(() => {
     const nav = navRef.current;

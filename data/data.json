@@ -5,7 +5,6 @@
     "role": "Full Stack Developer",
     "location": "Bangka Belitung, Indonesia",
     "email": "yopapitrar@gmail.com",
-    "availability": "Available for freelance work",
     "status": "Available for work",
     "bio": "Membangun produk digital web, mobile, dan IoT end-to-end — dari arsitektur, development, hingga hosting dan maintenance — berbasis di Bangka Belitung, Indonesia.",
     "aboutBio": "Halo, saya Yopa Full Stack Developer berbasis di Bangka Belitung dengan pengalaman langsung mengembangkan produk web, mobile, dan IoT dari nol hingga deployment. Terbiasa bekerja lintas stack dengan Next.js, React Native, dan embedded systems (ESP8266/ESP32), serta terdorong untuk mengubah ide menjadi produk nyata seperti yang tercermin dari perjalanan mendirikan nlabs.id.",
@@ -13,10 +12,8 @@
     "fallbackAvatar": "/images/yopa2.png"
   },
   "hero": {
-    "greeting": "Halo, saya",
     "nameFirst": "Yopa",
     "nameLast": "Pitra R.",
-    "roleTitle": "Full-stack Developer & DevOps Engineer",
     "marqueeLine1": [
       "FULL-STACK DEVELOPER",
       "IoT Engineer",
@@ -30,19 +27,6 @@
       "NEXT.JS & REACT NATIVE",
       "LINUX",
       "UBUNTU"
-    ],
-    "techTags": [
-      "Next.js",
-      "React.js",
-      "React Native",
-      "Node.js",
-      "JavaScript",
-      "MongoDB",
-      "SQL",
-      "Docker",
-      "Linux",
-      "Golang",
-      "Flutter"
     ]
   },
   "marquee": [

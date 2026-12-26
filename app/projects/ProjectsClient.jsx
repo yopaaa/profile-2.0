@@ -22,15 +22,11 @@ export default function ProjectsClient({ projects = [], personal = {} }) {
     const list = [...projects];
 
     if (activeSort === "pinned") {
-      return list.sort((a, b) => {
-        // Pinned projects first
-        if (a.pinned && !b.pinned) return -1;
-        if (!a.pinned && b.pinned) return 1;
-        // Then by ID descending (newer first)
-        return String(b.id || "").localeCompare(String(a.id || ""), undefined, {
-          numeric: true,
-        });
-      });
+      // Ikuti persis urutan dari /admin (dengan proyek pinned selalu di atas)
+      return [
+        ...list.filter((p) => p.pinned),
+        ...list.filter((p) => !p.pinned),
+      ];
     }
 
     if (activeSort === "newest") {

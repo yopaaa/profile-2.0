@@ -73,7 +73,7 @@ export default async function Page() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <Navbar />
+      <Navbar personal={personal} />
       <main>
         <Hero personal={personal} heroData={hero} />
         <Marquee items={marquee} />

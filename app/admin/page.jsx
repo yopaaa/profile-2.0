@@ -23,6 +23,8 @@ import {
   Pin,
   Upload,
   Pencil,
+  GripVertical,
+  ArrowDownWideNarrow,
   X,
   Check,
 } from "lucide-react";
@@ -55,6 +57,8 @@ function AdminContent() {
   const [rawJsonText, setRawJsonText] = useState("");
   const [jsonError, setJsonError] = useState("");
   const [uploadingTarget, setUploadingTarget] = useState(null);
+  const [draggedProjectIndex, setDraggedProjectIndex] = useState(null);
+  const [dragOverProjectIndex, setDragOverProjectIndex] = useState(null);
 
   // Project Modal State (Tambah & Edit Proyek)
   const [projectModalOpen, setProjectModalOpen] = useState(false);
@@ -135,21 +139,61 @@ function AdminContent() {
     }
   };
 
+  const validatePortfolioJson = (parsed) => {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return "Root JSON harus berupa objek {...}.";
+    }
+    const requiredObjects = ["personal", "hero", "about", "seo"];
+    for (const key of requiredObjects) {
+      if (!parsed[key] || typeof parsed[key] !== "object" || Array.isArray(parsed[key])) {
+        return `Bagian "${key}" wajib ada dan berupa objek {...}.`;
+      }
+    }
+    const requiredArrays = ["experiences", "projects", "socials", "marquee"];
+    for (const key of requiredArrays) {
+      if (!Array.isArray(parsed[key])) {
+        return `Bagian "${key}" wajib ada dan berupa array [...].`;
+      }
+    }
+    return "";
+  };
+
   const handleSave = async (dataToSave = data) => {
+    let payload = dataToSave;
+
+    if (activeTab === "raw") {
+      try {
+        payload = JSON.parse(rawJsonText);
+      } catch (err) {
+        const msg = `Syntax JSON tidak valid: ${err.message}`;
+        setJsonError(err.message);
+        showStatus("error", msg);
+        return;
+      }
+    }
+
+    const validationError = validatePortfolioJson(payload);
+    if (validationError) {
+      setJsonError(validationError);
+      showStatus("error", validationError);
+      return;
+    }
+
+    setJsonError("");
     setSaving(true);
     try {
       const res = await fetch("/api/admin/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dataToSave),
+        body: JSON.stringify(payload),
       });
       const result = await res.json();
       if (!res.ok) {
         throw new Error(result.message || "Gagal menyimpan");
       }
-      setData(dataToSave);
-      setInitialData(JSON.stringify(dataToSave));
-      setRawJsonText(JSON.stringify(dataToSave, null, 2));
+      setData(payload);
+      setInitialData(JSON.stringify(payload));
+      setRawJsonText(JSON.stringify(payload, null, 2));
       showStatus("success", "✓ Data berhasil disimpan ke object storage!");
     } catch (err) {
       showStatus("error", err.message || "Terjadi kesalahan saat menyimpan");
@@ -334,7 +378,7 @@ function AdminContent() {
     } else {
       setData((prev) => ({
         ...prev,
-        projects: [...prev.projects, { ...projectFormData }],
+        projects: keepPinnedFirst([{ ...projectFormData }, ...prev.projects]),
       }));
       showStatus("success", `✓ Proyek "${projectFormData.name}" berhasil ditambahkan.`);
     }
@@ -348,7 +392,7 @@ function AdminContent() {
       const newProjects = [...prev.projects];
       const newStatus = !newProjects[index].pinned;
       newProjects[index] = { ...newProjects[index], pinned: newStatus };
-      return { ...prev, projects: newProjects };
+      return { ...prev, projects: keepPinnedFirst(newProjects) };
     });
     const projName = data.projects[index]?.name || "Proyek";
     const statusText = !data.projects[index]?.pinned ? "di-pin ke beranda" : "dilepas dari pin";
@@ -437,6 +481,11 @@ function AdminContent() {
     setRawJsonText(val);
     try {
       const parsed = JSON.parse(val);
+      const validationError = validatePortfolioJson(parsed);
+      if (validationError) {
+        setJsonError(validationError);
+        return;
+      }
       setData(parsed);
       setJsonError("");
     } catch (err) {
@@ -447,11 +496,74 @@ function AdminContent() {
   const handleFormatJson = () => {
     try {
       const parsed = JSON.parse(rawJsonText);
+      const validationError = validatePortfolioJson(parsed);
       setRawJsonText(JSON.stringify(parsed, null, 2));
+      if (validationError) {
+        setJsonError(validationError);
+        showStatus("error", validationError);
+        return;
+      }
+      setData(parsed);
       setJsonError("");
+      showStatus("success", "✓ JSON valid & sudah dirapikan!");
     } catch (err) {
       setJsonError(err.message);
+      showStatus("error", `Syntax JSON tidak valid: ${err.message}`);
     }
+  };
+
+  const keepPinnedFirst = (list) => [
+    ...list.filter((p) => p.pinned),
+    ...list.filter((p) => !p.pinned),
+  ];
+
+  const handleSortProjectsNewest = () => {
+    setData((prev) => {
+      const sorted = [...(prev.projects || [])].sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return String(b.id || "").localeCompare(String(a.id || ""), undefined, {
+          numeric: true,
+        });
+      });
+      return { ...prev, projects: sorted };
+    });
+    showStatus("success", "✓ Proyek diurutkan: Pinned di atas, lalu terbaru.");
+  };
+
+  const handleProjectDragStart = (index) => {
+    setDraggedProjectIndex(index);
+  };
+
+  const handleProjectDragOver = (e, index) => {
+    e.preventDefault();
+    if (dragOverProjectIndex !== index) {
+      setDragOverProjectIndex(index);
+    }
+  };
+
+  const handleProjectDrop = (e, targetIndex) => {
+    e.preventDefault();
+    if (draggedProjectIndex === null || draggedProjectIndex === targetIndex) {
+      setDraggedProjectIndex(null);
+      setDragOverProjectIndex(null);
+      return;
+    }
+
+    setData((prev) => {
+      const list = [...(prev.projects || [])];
+      const [moved] = list.splice(draggedProjectIndex, 1);
+      list.splice(targetIndex, 0, moved);
+      return { ...prev, projects: keepPinnedFirst(list) };
+    });
+
+    setDraggedProjectIndex(null);
+    setDragOverProjectIndex(null);
+  };
+
+  const handleProjectDragEnd = () => {
+    setDraggedProjectIndex(null);
+    setDragOverProjectIndex(null);
   };
 
   const handleRefreshCache = async () => {
@@ -556,7 +668,7 @@ function AdminContent() {
           <div className={styles.sectionForm}>
             <div className={styles.sectionHeader}>
               <h2>Informasi Pribadi</h2>
-              <p>Pengaturan nama, email, bio, dan status ketersediaan.</p>
+              <p>Pengaturan nama, role, lokasi, email, foto avatar, dan bio.</p>
             </div>
 
             <div className={styles.formGrid2}>
@@ -595,111 +707,110 @@ function AdminContent() {
                   onChange={(e) => updatePersonal("location", e.target.value)}
                 />
               </div>
+            </div>
 
-              <div className={styles.fieldGroup}>
-                <label>Email Kontak</label>
-                <input
-                  type="email"
-                  value={data.personal.email || ""}
-                  onChange={(e) => updatePersonal("email", e.target.value)}
-                />
-              </div>
+            <div className={styles.fieldGroup}>
+              <label>Email Kontak</label>
+              <input
+                type="email"
+                value={data.personal.email || ""}
+                onChange={(e) => updatePersonal("email", e.target.value)}
+              />
+            </div>
 
-              <div className={styles.fieldGroup}>
-                <label>Status Ketersediaan</label>
-                <input
-                  type="text"
-                  value={data.personal.availability || ""}
-                  onChange={(e) => updatePersonal("availability", e.target.value)}
-                />
-              </div>
-
+            <div className={styles.formGrid2}>
               <div className={styles.uploadFieldWrap}>
                 <label>Foto Avatar Utama (PNG Transparan)</label>
-                <div className={styles.uploadRow}>
-                  <div className={styles.uploadPreviewBox}>
-                    {data.personal.avatar ? (
-                      <img
-                        src={data.personal.avatar}
-                        alt="Avatar Preview"
-                        className={styles.uploadPreviewImg}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <span className={styles.uploadPreviewEmpty}>No Image</span>
-                    )}
-                  </div>
-                  <div className={styles.uploadInputWrap}>
-                    <input
-                      type="text"
-                      placeholder="/images/yopa.png"
-                      value={data.personal.avatar || ""}
-                      onChange={(e) => updatePersonal("avatar", e.target.value)}
+                <label
+                  className={`${styles.uploadPickerCard} ${
+                    uploadingTarget === "avatar" ? styles.uploadBtnDisabled : ""
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className={styles.hiddenFileInput}
+                    disabled={uploadingTarget === "avatar"}
+                    onChange={(e) => handleImageUpload(e, "avatar")}
+                  />
+                  {data.personal.avatar ? (
+                    <img
+                      src={data.personal.avatar}
+                      alt="Avatar Preview"
+                      className={styles.uploadPickerPreview}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                     />
-                    <label
-                      className={`${styles.uploadBtn} ${
-                        uploadingTarget === "avatar" ? styles.uploadBtnDisabled : ""
-                      }`}
-                    >
-                      <Upload size={13} />
-                      <span>{uploadingTarget === "avatar" ? "Mengunggah..." : "Upload Foto Avatar"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className={styles.hiddenFileInput}
-                        disabled={uploadingTarget === "avatar"}
-                        onChange={(e) => handleImageUpload(e, "avatar")}
-                      />
-                    </label>
-                  </div>
-                </div>
-                <span className={styles.fieldHint}>File disimpan otomatis ke /public/images/</span>
+                  ) : (
+                    <span className={styles.uploadPreviewEmpty}>No Image</span>
+                  )}
+                  <span className={styles.uploadPickerMeta}>
+                    <Upload size={14} />
+                    <span>
+                      {uploadingTarget === "avatar"
+                        ? "Mengunggah..."
+                        : "Klik kotak ini untuk pilih foto"}
+                    </span>
+                  </span>
+                  <span className={styles.uploadPickerHint}>
+                    PNG/JPG/WEBP/GIF · disimpan ke R2 / S3 Storage
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  className={styles.uploadUrlInput}
+                  placeholder="/images/yopa.png atau URL gambar"
+                  value={data.personal.avatar || ""}
+                  onChange={(e) => updatePersonal("avatar", e.target.value)}
+                />
               </div>
 
               <div className={styles.uploadFieldWrap}>
                 <label>Foto Fallback (JPEG)</label>
-                <div className={styles.uploadRow}>
-                  <div className={styles.uploadPreviewBox}>
-                    {data.personal.fallbackAvatar ? (
-                      <img
-                        src={data.personal.fallbackAvatar}
-                        alt="Fallback Preview"
-                        className={styles.uploadPreviewImg}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <span className={styles.uploadPreviewEmpty}>No Image</span>
-                    )}
-                  </div>
-                  <div className={styles.uploadInputWrap}>
-                    <input
-                      type="text"
-                      placeholder="/images/yopa.jpeg"
-                      value={data.personal.fallbackAvatar || ""}
-                      onChange={(e) => updatePersonal("fallbackAvatar", e.target.value)}
+                <label
+                  className={`${styles.uploadPickerCard} ${
+                    uploadingTarget === "fallbackAvatar" ? styles.uploadBtnDisabled : ""
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className={styles.hiddenFileInput}
+                    disabled={uploadingTarget === "fallbackAvatar"}
+                    onChange={(e) => handleImageUpload(e, "fallbackAvatar")}
+                  />
+                  {data.personal.fallbackAvatar ? (
+                    <img
+                      src={data.personal.fallbackAvatar}
+                      alt="Fallback Preview"
+                      className={styles.uploadPickerPreview}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                     />
-                    <label
-                      className={`${styles.uploadBtn} ${
-                        uploadingTarget === "fallbackAvatar" ? styles.uploadBtnDisabled : ""
-                      }`}
-                    >
-                      <Upload size={13} />
-                      <span>{uploadingTarget === "fallbackAvatar" ? "Mengunggah..." : "Upload Foto Fallback"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className={styles.hiddenFileInput}
-                        disabled={uploadingTarget === "fallbackAvatar"}
-                        onChange={(e) => handleImageUpload(e, "fallbackAvatar")}
-                      />
-                    </label>
-                  </div>
-                </div>
-                <span className={styles.fieldHint}>File disimpan otomatis ke /public/images/</span>
+                  ) : (
+                    <span className={styles.uploadPreviewEmpty}>No Image</span>
+                  )}
+                  <span className={styles.uploadPickerMeta}>
+                    <Upload size={14} />
+                    <span>
+                      {uploadingTarget === "fallbackAvatar"
+                        ? "Mengunggah..."
+                        : "Klik kotak ini untuk pilih foto"}
+                    </span>
+                  </span>
+                  <span className={styles.uploadPickerHint}>
+                    PNG/JPG/WEBP/GIF · disimpan ke R2 / S3 Storage
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  className={styles.uploadUrlInput}
+                  placeholder="/images/yopa.jpeg atau URL gambar"
+                  value={data.personal.fallbackAvatar || ""}
+                  onChange={(e) => updatePersonal("fallbackAvatar", e.target.value)}
+                />
               </div>
             </div>
 
@@ -753,26 +864,6 @@ function AdminContent() {
               </div>
             </div>
 
-            <div className={styles.formGrid2}>
-              <div className={styles.fieldGroup}>
-                <label>Sapaan Awal</label>
-                <input
-                  type="text"
-                  value={data.hero.greeting || ""}
-                  onChange={(e) => updateHero("greeting", e.target.value)}
-                />
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label>Subtitle Role</label>
-                <input
-                  type="text"
-                  value={data.hero.roleTitle || ""}
-                  onChange={(e) => updateHero("roleTitle", e.target.value)}
-                />
-              </div>
-            </div>
-
             <div className={styles.fieldGroup}>
               <label>Teks Berjalan Baris 1 (Bergerak ke Kiri - pisahkan dengan koma)</label>
               <input
@@ -795,20 +886,6 @@ function AdminContent() {
                 onChange={(e) =>
                   updateHero(
                     "marqueeLine2",
-                    e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
-                  )
-                }
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label>Tech Tags Chip di Bawah Tombol CTA (pisahkan dengan koma)</label>
-              <input
-                type="text"
-                value={(data.hero.techTags || []).join(", ")}
-                onChange={(e) =>
-                  updateHero(
-                    "techTags",
                     e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
                   )
                 }
@@ -926,17 +1003,28 @@ function AdminContent() {
               <div>
                 <h2>Daftar Proyek (Portfolio)</h2>
                 <p>
-                  Kelola portofolio karya digital, aplikasi web, dan integrasi hardware ({data.projects.length} proyek).
+                  Drag & drop kartu untuk mengatur urutan ({data.projects.length} proyek). Proyek yang di-pin selalu tetap di atas dan urutannya sama dengan halaman <code>/projects</code>.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleOpenAddProject}
-                className={styles.addBtn}
-              >
-                <Plus size={14} />
-                <span>Tambah Proyek Baru</span>
-              </button>
+              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={handleSortProjectsNewest}
+                  className={styles.formatBtn}
+                  title="Urutkan dari ID terbaru (Pinned tetap di atas)"
+                >
+                  <ArrowDownWideNarrow size={14} />
+                  <span>Urutkan Terbaru</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenAddProject}
+                  className={styles.addBtn}
+                >
+                  <Plus size={14} />
+                  <span>Tambah Proyek Baru</span>
+                </button>
+              </div>
             </div>
 
             {/* Grid of project cards */}
@@ -958,7 +1046,19 @@ function AdminContent() {
                 {data.projects.map((proj, index) => (
                   <div
                     key={proj.id ? `${proj.id}-${index}` : `admin-proj-${index}`}
-                    className={styles.adminProjectCard}
+                    draggable
+                    onDragStart={() => handleProjectDragStart(index)}
+                    onDragOver={(e) => handleProjectDragOver(e, index)}
+                    onDrop={(e) => handleProjectDrop(e, index)}
+                    onDragEnd={handleProjectDragEnd}
+                    className={`${styles.adminProjectCard} ${
+                      draggedProjectIndex === index ? styles.adminProjectCardDragging : ""
+                    } ${
+                      dragOverProjectIndex === index && draggedProjectIndex !== index
+                        ? styles.adminProjectCardDragOver
+                        : ""
+                    }`}
+                    title="Tarik untuk mengubah urutan proyek"
                   >
                     {/* Image Thumbnail & Badges */}
                     <div className={styles.adminProjectCardImgWrap}>
@@ -967,6 +1067,7 @@ function AdminContent() {
                           src={proj.image}
                           alt={proj.name}
                           className={styles.adminProjectCardImg}
+                          draggable={false}
                           onError={(e) => {
                             e.currentTarget.style.display = "none";
                           }}
@@ -976,6 +1077,9 @@ function AdminContent() {
 
                       {/* Top Badges */}
                       <div className={styles.adminProjectCardBadgeGroup}>
+                        <span className={styles.adminProjectDragHandle} title="Tarik untuk ubah urutan">
+                          <GripVertical size={12} />
+                        </span>
                         <span className={styles.adminProjectCardId}>
                           #{proj.id || index + 1}
                         </span>
@@ -1349,16 +1453,21 @@ function AdminContent() {
                 <p>Edit langsung struktur objek <code>data.json</code> di object storage.</p>
               </div>
               <div className={styles.rawJsonActions}>
+                {jsonError ? (
+                  <span className={styles.jsonErrorBadge}>⚠ Invalid JSON</span>
+                ) : (
+                  <span className={styles.jsonValidBadge}>✓ JSON Valid</span>
+                )}
                 <button onClick={handleFormatJson} className={styles.formatBtn}>
                   <Code size={14} />
-                  <span>Format / Rapikan JSON</span>
+                  <span>Format & Validasi JSON</span>
                 </button>
               </div>
             </div>
 
             {jsonError && (
               <div className={styles.jsonErrorBadge}>
-                ⚠️ Syntax Error: {jsonError}
+                ⚠️ Validasi Error: {jsonError}
               </div>
             )}
 
