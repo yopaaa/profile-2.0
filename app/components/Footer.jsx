@@ -31,7 +31,7 @@ export default function Footer({ personal = {} }) {
 
       <div className={styles.bottom}>
         <span className={styles.copy}>
-          © 2025 Yopa Pitra R.
+          © {new Date().getFullYear()} {personal?.name || ""}
         </span>
         <button className={styles.toTop} onClick={scrollToTop} aria-label="Scroll to top">
           ↑

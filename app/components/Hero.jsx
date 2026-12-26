@@ -80,7 +80,8 @@ export default function Hero({ personal = {}, heroData = {} }) {
         <div className={styles.topHeader}>
 
           <h1 className={styles.name} data-anim>
-            Yopa <span className={styles.nameAccent}>Pitra R.</span>
+            {heroData?.nameFirst || personal?.shortName}{" "}
+            <span className={styles.nameAccent}>{heroData?.nameLast || ""}</span>
           </h1>
         </div>
 
@@ -91,7 +92,7 @@ export default function Hero({ personal = {}, heroData = {} }) {
           <div className={styles.imageContainer}>
             <Image
               src={imgSrc}
-              alt="Yopa Pitra R."
+              alt={personal?.name || "Avatar"}
               width={480}
               height={580}
               priority

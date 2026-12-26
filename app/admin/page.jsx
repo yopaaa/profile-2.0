@@ -733,6 +733,28 @@ function AdminContent() {
 
             <div className={styles.formGrid2}>
               <div className={styles.fieldGroup}>
+                <label>Nama Depan (Judul Besar)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Yopa"
+                  value={data.hero.nameFirst || ""}
+                  onChange={(e) => updateHero("nameFirst", e.target.value)}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label>Nama Belakang (Aksen Kuning)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Pitra R."
+                  value={data.hero.nameLast || ""}
+                  onChange={(e) => updateHero("nameLast", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className={styles.formGrid2}>
+              <div className={styles.fieldGroup}>
                 <label>Sapaan Awal</label>
                 <input
                   type="text"

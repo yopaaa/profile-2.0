@@ -56,6 +56,7 @@ export async function generateMetadata() {
 export default async function ProjectsPage() {
   const portfolioData = await getContent();
   const projects = portfolioData.projects || [];
+  const personal = portfolioData.personal || {};
 
-  return <ProjectsClient projects={projects} />;
+  return <ProjectsClient projects={projects} personal={personal} />;
 }

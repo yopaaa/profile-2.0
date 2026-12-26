@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import styles from "./projects.module.css";
 
-export default function ProjectsClient({ projects = [] }) {
+export default function ProjectsClient({ projects = [], personal = {} }) {
   // Sort options: "pinned" (Pilihan / Pin), "newest" (Terbaru), "oldest" (Terlama)
   const [activeSort, setActiveSort] = useState("pinned");
 
@@ -193,7 +193,7 @@ export default function ProjectsClient({ projects = [] }) {
 
         {/* Footer */}
         <footer className={styles.footer}>
-          <div>© {new Date().getFullYear()} Yopa Pitra Ramadhani. All rights reserved.</div>
+          <div>© {new Date().getFullYear()} {personal?.name || ""}. All rights reserved.</div>
           <button onClick={scrollToTop} className={styles.backToTop}>
             <span>Kembali ke atas</span>
             <ArrowUp size={14} />
