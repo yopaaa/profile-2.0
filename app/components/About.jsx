@@ -2,14 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "animejs";
-import portfolioData from "../../data/data.json";
 import styles from "./styles/About.module.css";
 
-const stats = portfolioData.about.stats;
-const skills = portfolioData.about.skills;
-const bioText = portfolioData.personal.aboutBio;
-
-export default function About() {
+export default function About({ about = {}, personal = {} }) {
+  const stats = about?.stats || [];
+  const skills = about?.skills || [];
+  const bioText = personal?.aboutBio || "";
   const sectionRef = useRef(null);
 
   useEffect(() => {

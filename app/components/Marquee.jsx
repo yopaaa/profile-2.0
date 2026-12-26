@@ -1,9 +1,6 @@
-import portfolioData from '../../data/data.json';
 import styles from './styles/Marquee.module.css';
 
-const items = portfolioData.marquee;
-
-export default function Marquee() {
+export default function Marquee({ items = [] }) {
   // Triple the items so the loop is seamless
   const repeated = [...items, ...items, ...items];
 

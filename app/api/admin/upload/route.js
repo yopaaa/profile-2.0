@@ -1,20 +1,7 @@
 import { NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
-import fs from 'fs/promises';
 import path from 'path';
-
-const SECRET_KEY = new TextEncoder().encode(process.env.JWT_SECRET || 'rahasia-super-aman');
-
-async function authenticate(request) {
-  try {
-    const token = request.cookies.get('token')?.value;
-    if (!token) return false;
-    const { payload } = await jwtVerify(token, SECRET_KEY);
-    return payload && payload.role === 'admin';
-  } catch {
-    return false;
-  }
-}
+import { authenticateAdmin } from '@/utils/auth';
+import { isS3Configured, uploadFile } from '@/utils/storage';
 
 const ALLOWED_MIME_TYPES = [
   'image/jpeg',
@@ -28,9 +15,19 @@ const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'];
 
 export async function POST(request) {
   try {
-    const isAuth = await authenticate(request);
-    if (!isAuth) {
+    const authUser = await authenticateAdmin(request);
+    if (!authUser) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!isS3Configured()) {
+      return NextResponse.json(
+        {
+          message:
+            'Storage S3/R2 belum dikonfigurasi. Pastikan S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY sudah diset.',
+        },
+        { status: 500 }
+      );
     }
 
     const formData = await request.formData();
@@ -41,13 +38,14 @@ export async function POST(request) {
       return NextResponse.json({ message: 'File gambar tidak ditemukan' }, { status: 400 });
     }
 
-    // Validate size (max 10MB)
     const MAX_SIZE = 10 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      return NextResponse.json({ message: 'Ukuran file terlalu besar. Maksimal 10MB' }, { status: 400 });
+      return NextResponse.json(
+        { message: 'Ukuran file terlalu besar. Maksimal 10MB' },
+        { status: 400 }
+      );
     }
 
-    // Validate extension & mime
     const originalName = file.name || 'image.png';
     const ext = path.extname(originalName).toLowerCase();
     if (!ALLOWED_EXTENSIONS.includes(ext) && !ALLOWED_MIME_TYPES.includes(file.type)) {
@@ -57,50 +55,39 @@ export async function POST(request) {
       );
     }
 
-    // Determine target subfolder inside public/images
-    let subfolder = '';
-    if (folderType === 'projects' || folderType === 'project') {
-      subfolder = 'projects';
-    } else if (folderType === 'personal' || folderType === 'avatar') {
-      subfolder = ''; // saved in public/images
-    } else {
-      subfolder = '';
-    }
+    const subfolder =
+      folderType === 'projects' || folderType === 'project'
+        ? 'images/projects'
+        : 'images';
 
-    const uploadDir = path.join(process.cwd(), 'public', 'images', subfolder);
-
-    // Ensure directory exists
-    await fs.mkdir(uploadDir, { recursive: true });
-
-    // Generate safe clean filename with timestamp
     const cleanBase = path
       .basename(originalName, ext)
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .slice(0, 30);
     const filename = `${folderType === 'personal' ? 'avatar' : 'img'}_${Date.now()}_${cleanBase}${ext}`;
-    const filePath = path.join(uploadDir, filename);
+    const objectKey = `${subfolder}/${filename}`;
 
-    // Write file to disk
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    await fs.writeFile(filePath, buffer);
 
-    // Construct public URL
-    const relativeUrl = subfolder
-      ? `/images/${subfolder}/${filename}`
-      : `/images/${filename}`;
+    const { url } = await uploadFile({
+      key: objectKey,
+      buffer,
+      contentType: file.type || 'application/octet-stream',
+    });
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Gambar berhasil diunggah!',
-        url: relativeUrl,
+        message: 'Gambar berhasil diunggah ke object storage!',
+        url,
+        key: objectKey,
         filename,
       },
       { status: 200 }
     );
   } catch (error) {
-    console.error('Error uploading image:', error);
+    console.error('Error uploading image to storage:', error);
     return NextResponse.json(
       { message: 'Gagal mengunggah gambar', error: error.message },
       { status: 500 }

@@ -1,0 +1,153 @@
+import {
+  S3Client,
+  GetObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import { unstable_cache } from "next/cache";
+import fs from "fs/promises";
+import path from "path";
+
+export const CONTENT_CACHE_TAG = "portfolio-content";
+export const CONTENT_KEY = process.env.S3_CONTENT_KEY || "data.json";
+
+const LOCAL_DATA_PATH = path.join(process.cwd(), "data", "data.json");
+
+export function isS3Configured() {
+  return Boolean(
+    process.env.S3_ENDPOINT &&
+      process.env.S3_BUCKET &&
+      process.env.S3_ACCESS_KEY_ID &&
+      process.env.S3_SECRET_ACCESS_KEY
+  );
+}
+
+let cachedClient = null;
+
+export function getS3Client() {
+  if (!isS3Configured()) {
+    throw new Error(
+      "Konfigurasi S3/R2 belum lengkap. Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY di env."
+    );
+  }
+
+  if (!cachedClient) {
+    cachedClient = new S3Client({
+      region: process.env.S3_REGION || "auto",
+      endpoint: process.env.S3_ENDPOINT,
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+      credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY_ID,
+        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+      },
+    });
+  }
+
+  return cachedClient;
+}
+
+export function getBucketName() {
+  return process.env.S3_BUCKET;
+}
+
+export function getPublicUrl(key) {
+  const cleanKey = key.replace(/^\/+/, "");
+  const base = (process.env.S3_PUBLIC_URL || "").replace(/\/+$/, "");
+
+  if (base) {
+    return `${base}/${cleanKey}`;
+  }
+
+  const endpoint = (process.env.S3_ENDPOINT || "").replace(/\/+$/, "");
+  const bucket = getBucketName();
+  return `${endpoint}/${bucket}/${cleanKey}`;
+}
+
+async function readLocalFallback() {
+  const raw = await fs.readFile(LOCAL_DATA_PATH, "utf8");
+  return JSON.parse(raw);
+}
+
+export async function getContentRaw() {
+  if (!isS3Configured()) {
+    return readLocalFallback();
+  }
+
+  try {
+    const client = getS3Client();
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket: getBucketName(),
+        Key: CONTENT_KEY,
+      })
+    );
+
+    const body = await res.Body.transformToString("utf-8");
+    return JSON.parse(body);
+  } catch (err) {
+    // Jika object data.json belum pernah di-upload ke bucket atau storage lokal belum nyala
+    if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) {
+      console.warn(
+        `[storage] Object "${CONTENT_KEY}" belum ada di bucket "${getBucketName()}". Fallback ke data/data.json lokal.`
+      );
+      return readLocalFallback();
+    }
+    throw err;
+  }
+}
+
+/**
+ * Ambil data portofolio dengan cache Next.js (tag: 'portfolio-content').
+ * Otomatis di-invalidate saat admin menyimpan perubahan di /api/admin/content.
+ */
+export const getContent = unstable_cache(
+  async () => {
+    try {
+      return await getContentRaw();
+    } catch (err) {
+      console.error(
+        "[storage] Gagal membaca dari S3/R2, fallback ke data/data.json lokal:",
+        err.message
+      );
+      return readLocalFallback();
+    }
+  },
+  ["portfolio-content-cache"],
+  {
+    tags: [CONTENT_CACHE_TAG],
+    revalidate: 3600,
+  }
+);
+
+export async function saveContent(data) {
+  const client = getS3Client();
+  const body = JSON.stringify(data, null, 2);
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: getBucketName(),
+      Key: CONTENT_KEY,
+      Body: body,
+      ContentType: "application/json; charset=utf-8",
+      CacheControl: "public, max-age=60, s-maxage=3600",
+    })
+  );
+
+  return { key: CONTENT_KEY, url: getPublicUrl(CONTENT_KEY) };
+}
+
+export async function uploadFile({ key, buffer, contentType }) {
+  const client = getS3Client();
+  const cleanKey = key.replace(/^\/+/, "");
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: getBucketName(),
+      Key: cleanKey,
+      Body: buffer,
+      ContentType: contentType || "application/octet-stream",
+      CacheControl: "public, max-age=31536000, immutable",
+    })
+  );
+
+  return { key: cleanKey, url: getPublicUrl(cleanKey) };
+}

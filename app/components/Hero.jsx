@@ -3,15 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, stagger } from "animejs";
 import Image from "next/image";
-import portfolioData from "../../data/data.json";
 import styles from "./styles/Hero.module.css";
 
-const marqueeLine1 = portfolioData.hero.marqueeLine1;
-const marqueeLine2 = portfolioData.hero.marqueeLine2;
-const personal = portfolioData.personal;
-const heroData = portfolioData.hero;
-
-export default function Hero() {
+export default function Hero({ personal = {}, heroData = {} }) {
+  const marqueeLine1 = heroData?.marqueeLine1 || [];
+  const marqueeLine2 = heroData?.marqueeLine2 || [];
   const heroRef = useRef(null);
   const avatarRef = useRef(null);
   const avatarPath = personal?.avatar || "/images/yopa.png";

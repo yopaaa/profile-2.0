@@ -1,11 +1,8 @@
 "use client";
 
-import portfolioData from "../../data/data.json";
 import styles from "./styles/Footer.module.css";
 
-const personal = portfolioData.personal;
-
-export default function Footer() {
+export default function Footer({ personal = {} }) {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

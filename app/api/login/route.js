@@ -1,29 +1,11 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { SignJWT } from 'jose';
-import fs from 'fs';
-import path from 'path';
-
-const SECRET_KEY = new TextEncoder().encode(process.env.JWT_SECRET || 'rahasia-super-aman');
-
-function getAccountData() {
-  try {
-    const accountFilePath = path.join(process.cwd(), 'data', 'account.json');
-    if (!fs.existsSync(accountFilePath)) {
-      return null;
-    }
-    const raw = fs.readFileSync(accountFilePath, 'utf8');
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error('Error reading account.json:', err);
-    return null;
-  }
-}
+import { getAdminEnvAccount, signAdminToken } from '@/utils/auth';
 
 export async function POST(request) {
   try {
     const { email, password } = await request.json();
-    
+
     if (!email || !password) {
       return NextResponse.json(
         { message: 'Email dan password wajib diisi.' },
@@ -31,29 +13,25 @@ export async function POST(request) {
       );
     }
 
-    const account = getAccountData();
-    if (!account) {
+    const user = getAdminEnvAccount();
+    if (!user) {
       return NextResponse.json(
-        { message: 'File account.json tidak ditemukan di server.' },
+        {
+          message:
+            'Kredensial admin belum dikonfigurasi. Set ADMIN_EMAIL dan ADMIN_PASSWORD_HASH di environment variables.',
+        },
         { status: 500 }
       );
     }
 
-    // Support both single account object and array of accounts
-    const accounts = Array.isArray(account) ? account : [account];
-    const user = accounts.find(
-      (acc) => acc.email && acc.email.toLowerCase() === email.trim().toLowerCase()
-    );
-
-    if (!user) {
+    if (user.email.toLowerCase() !== email.trim().toLowerCase()) {
       return NextResponse.json(
         { message: 'Email atau akun tidak ditemukan.' },
         { status: 401 }
       );
     }
 
-    // 🔑 2. Bandingkan password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       return NextResponse.json(
         { message: 'Password salah.' },
@@ -61,25 +39,15 @@ export async function POST(request) {
       );
     }
 
-    // 🎫 3. Buat token JWT
-    const token = await new SignJWT({
-      email: user.email,
-      name: user.name || 'Admin',
-      role: user.role || 'admin',
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('7d')
-      .sign(SECRET_KEY);
+    const token = await signAdminToken(user);
 
-    // 🍪 4. Set cookie HttpOnly dan user info
     const response = NextResponse.json(
       {
         message: 'Login berhasil!',
         payload: {
           email: user.email,
-          name: user.name || 'Admin',
-          role: user.role || 'admin',
+          name: user.name,
+          role: user.role,
         },
       },
       { status: 200 }
@@ -90,15 +58,15 @@ export async function POST(request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 hari
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     response.cookies.set(
       'userInfo',
       JSON.stringify({
         email: user.email,
-        nama: user.name || 'Admin',
-        role: user.role || 'admin',
+        nama: user.name,
+        role: user.role,
       }),
       {
         sameSite: 'lax',

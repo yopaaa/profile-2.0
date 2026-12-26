@@ -3,23 +3,17 @@
 import { useState, useEffect } from "react";
 import {
   ShieldCheck,
-  KeyRound,
-  Save,
-  CheckCircle2,
   AlertTriangle,
   User,
   Mail,
+  Info,
 } from "lucide-react";
 import styles from "./settings.module.css";
 
 export default function SettingsPage() {
-  const [account, setAccount] = useState({ name: "", email: "" });
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [account, setAccount] = useState({ name: "", email: "", role: "admin" });
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetchAccount();
@@ -41,58 +35,13 @@ export default function SettingsPage() {
         setAccount({
           name: data.account.name || "",
           email: data.account.email || "",
+          role: data.account.role || "admin",
         });
       }
     } catch (err) {
-      showStatus("error", err.message);
+      setError(err.message);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const showStatus = (type, text) => {
-    setStatus({ type, text });
-    setTimeout(() => setStatus(null), 4000);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (newPassword && newPassword !== confirmPassword) {
-      showStatus("error", "Konfirmasi password baru tidak cocok.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const payload = {
-        name: account.name,
-        email: account.email,
-      };
-
-      if (newPassword) {
-        payload.currentPassword = currentPassword;
-        payload.newPassword = newPassword;
-      }
-
-      const res = await fetch("/api/admin/account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Gagal memperbarui akun");
-      }
-
-      showStatus("success", "✓ Pengaturan akun berhasil diperbarui di /data/account.json!");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (err) {
-      showStatus("error", err.message);
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -111,104 +60,61 @@ export default function SettingsPage() {
         <div>
           <h1 className={styles.title}>Account Settings</h1>
           <p className={styles.subtitle}>
-            Kelola data login admin yang tersimpan di <code>data/account.json</code>
+            Kredensial login admin kini dikelola melalui environment variables.
           </p>
         </div>
       </header>
 
-      {status && (
-        <div
-          className={`${styles.alert} ${
-            status.type === "success" ? styles.alertSuccess : styles.alertError
-          }`}
-        >
-          {status.type === "success" ? (
-            <CheckCircle2 size={16} />
-          ) : (
-            <AlertTriangle size={16} />
-          )}
-          <span>{status.text}</span>
+      {error && (
+        <div className={`${styles.alert} ${styles.alertError}`}>
+          <AlertTriangle size={16} />
+          <span>{error}</span>
         </div>
       )}
 
       <div className={styles.card}>
-        <form onSubmit={handleSubmit} className={styles.form}>
+        <div className={styles.form}>
           <div className={styles.sectionTitle}>
             <div className={styles.sectionTitleHeader}>
-              <User size={18} color="var(--accent, #e8ff5a)" />
-              <h3>Profil Administrator</h3>
+              <ShieldCheck size={18} color="var(--accent, #e8ff5a)" />
+              <h3>Profil Administrator (Read-Only)</h3>
             </div>
+            <p>
+              Untuk mengubah nama, email, atau password admin, perbarui nilai{" "}
+              <code>ADMIN_NAME</code>, <code>ADMIN_EMAIL</code>, dan{" "}
+              <code>ADMIN_PASSWORD_HASH</code> pada file <code>.env.local</code>{" "}
+              atau dashboard hosting lalu restart aplikasi.
+            </p>
           </div>
 
           <div className={styles.fieldGroup}>
-            <label>Nama Admin</label>
-            <input
-              type="text"
-              required
-              value={account.name}
-              onChange={(e) => setAccount({ ...account, name: e.target.value })}
-            />
+            <label>
+              <User size={14} style={{ display: "inline", marginRight: 6 }} />
+              Nama Admin
+            </label>
+            <input type="text" value={account.name} readOnly disabled />
           </div>
 
           <div className={styles.fieldGroup}>
-            <label>Email Login</label>
-            <input
-              type="email"
-              required
-              value={account.email}
-              onChange={(e) => setAccount({ ...account, email: e.target.value })}
-            />
+            <label>
+              <Mail size={14} style={{ display: "inline", marginRight: 6 }} />
+              Email Login
+            </label>
+            <input type="email" value={account.email} readOnly disabled />
           </div>
 
           <div className={styles.divider} />
 
-          <div className={styles.sectionTitle}>
-            <div className={styles.sectionTitleHeader}>
-              <KeyRound size={18} color="var(--accent, #e8ff5a)" />
-              <h3>Ganti Password (Opsional)</h3>
-            </div>
-            <p>Kosongkan jika tidak ingin mengubah password akun saat ini.</p>
+          <div className={styles.alert}>
+            <Info size={16} />
+            <span>
+              Generate hash bcrypt baru dengan:{" "}
+              <code>
+                node -e &quot;require(&apos;bcryptjs&apos;).hash(&apos;password-baru&apos;, 10).then(console.log)&quot;
+              </code>
+            </span>
           </div>
-
-          <div className={styles.fieldGroup}>
-            <label>Password Saat Ini</label>
-            <input
-              type="password"
-              placeholder="Masukkan password lama"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-          </div>
-
-          <div className={styles.grid2}>
-            <div className={styles.fieldGroup}>
-              <label>Password Baru</label>
-              <input
-                type="password"
-                placeholder="Minimal 6 karakter"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label>Ulangi Password Baru</label>
-              <input
-                type="password"
-                placeholder="Konfirmasi password baru"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={styles.actions}>
-            <button type="submit" disabled={saving} className={styles.submitBtn}>
-              <Save size={15} />
-              <span>{saving ? "Menyimpan..." : "Simpan Perubahan Akun"}</span>
-            </button>
-          </div>
-        </form>
+        </div>
       </div>
     </div>
   );

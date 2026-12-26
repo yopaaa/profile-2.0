@@ -2,12 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "animejs";
-import portfolioData from "../../data/data.json";
 import styles from "./styles/WorkExp.module.css";
 
-const experiences = portfolioData.experiences;
-
-export default function WorkExp() {
+export default function WorkExp({ experiences = [] }) {
   const sectionRef = useRef(null);
 
   useEffect(() => {

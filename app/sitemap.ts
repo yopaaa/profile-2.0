@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
-import portfolioData from '../data/data.json';
+import { getContent } from '@/utils/storage';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const portfolioData = await getContent();
   const siteUrl = portfolioData.seo.siteUrl;
 
   return [

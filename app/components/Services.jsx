@@ -5,21 +5,19 @@ import { animate, stagger } from "animejs";
 import Image from "next/image";
 import Link from "next/link";
 import { Pin, ArrowRight } from "lucide-react";
-import portfolioData from "../../data/data.json";
 import styles from "./styles/Services.module.css";
 
-const allProjects = portfolioData.projects || [];
+export default function Services({ projects = [] }) {
+  const allProjects = projects || [];
 
-// Prioritaskan proyek yang di-pin, lalu potong max 3
-const featuredProjects = [...allProjects]
-  .sort((a, b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
-    return 0;
-  })
-  .slice(0, 3);
-
-export default function Services() {
+  // Prioritaskan proyek yang di-pin, lalu potong max 3
+  const featuredProjects = [...allProjects]
+    .sort((a, b) => {
+      if (a.pinned && !b.pinned) return -1;
+      if (!a.pinned && b.pinned) return 1;
+      return 0;
+    })
+    .slice(0, 3);
   const sectionRef = useRef(null);
 
   useEffect(() => {

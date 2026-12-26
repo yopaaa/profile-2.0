@@ -1,38 +1,34 @@
 import { NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
-import fs from 'fs/promises';
-import path from 'path';
-
-const SECRET_KEY = new TextEncoder().encode(process.env.JWT_SECRET || 'rahasia-super-aman');
-
-async function authenticate(request) {
-  try {
-    const token = request.cookies.get('token')?.value;
-    if (!token) return false;
-    const { payload } = await jwtVerify(token, SECRET_KEY);
-    return payload && payload.role === 'admin';
-  } catch (error) {
-    return false;
-  }
-}
-
-const dataFilePath = path.join(process.cwd(), 'data', 'data.json');
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { authenticateAdmin } from '@/utils/auth';
+import {
+  CONTENT_CACHE_TAG,
+  CONTENT_KEY,
+  getContentRaw,
+  isS3Configured,
+  saveContent,
+} from '@/utils/storage';
 
 export async function GET(request) {
   try {
-    const isAuth = await authenticate(request);
-    if (!isAuth) {
+    const authUser = await authenticateAdmin(request);
+    if (!authUser) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const rawData = await fs.readFile(dataFilePath, 'utf8');
-    const data = JSON.parse(rawData);
-
-    return NextResponse.json({ data }, { status: 200 });
-  } catch (error) {
-    console.error('Error reading data.json:', error);
+    const data = await getContentRaw();
     return NextResponse.json(
-      { message: 'Gagal membaca file data.json', error: error.message },
+      {
+        data,
+        storage: isS3Configured() ? 's3' : 'local-fallback',
+        key: CONTENT_KEY,
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error('Error reading content:', error);
+    return NextResponse.json(
+      { message: 'Gagal membaca data portofolio dari storage', error: error.message },
       { status: 500 }
     );
   }
@@ -40,9 +36,19 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const isAuth = await authenticate(request);
-    if (!isAuth) {
+    const authUser = await authenticateAdmin(request);
+    if (!authUser) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!isS3Configured()) {
+      return NextResponse.json(
+        {
+          message:
+            'Storage S3/R2 belum dikonfigurasi. Pastikan S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY sudah diset.',
+        },
+        { status: 500 }
+      );
     }
 
     const body = await request.json();
@@ -53,18 +59,27 @@ export async function POST(request) {
       );
     }
 
-    // Format and write JSON to data/data.json
-    const jsonString = JSON.stringify(body, null, 2);
-    await fs.writeFile(dataFilePath, jsonString, 'utf8');
+    const result = await saveContent(body);
+
+    // Invalidate cache supaya halaman publik langsung memuat data terbaru
+    revalidateTag(CONTENT_CACHE_TAG, 'max');
+    revalidatePath('/');
+    revalidatePath('/projects');
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/robots.txt');
 
     return NextResponse.json(
-      { message: 'Data berhasil disimpan!', data: body },
+      {
+        message: 'Data berhasil disimpan ke object storage!',
+        data: body,
+        object: result,
+      },
       { status: 200 }
     );
   } catch (error) {
-    console.error('Error writing data.json:', error);
+    console.error('Error writing content to storage:', error);
     return NextResponse.json(
-      { message: 'Gagal menyimpan file data.json', error: error.message },
+      { message: 'Gagal menyimpan data ke object storage', error: error.message },
       { status: 500 }
     );
   }

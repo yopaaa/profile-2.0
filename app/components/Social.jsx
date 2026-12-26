@@ -2,12 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "animejs";
-import portfolioData from "../../data/data.json";
 import styles from "./styles/Social.module.css";
 
-const socials = portfolioData.socials;
-
-export default function Social() {
+export default function Social({ socials = [] }) {
   const sectionRef = useRef(null);
 
   useEffect(() => {

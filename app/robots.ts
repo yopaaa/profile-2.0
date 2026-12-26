@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
-import portfolioData from '../data/data.json';
+import { getContent } from '@/utils/storage';
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const portfolioData = await getContent();
   const siteUrl = portfolioData.seo.siteUrl;
 
   return {

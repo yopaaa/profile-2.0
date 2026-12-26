@@ -6,10 +6,15 @@ import WorkExp from './components/WorkExp';
 import Services from './components/Services';
 import Social from './components/Social';
 import Footer from './components/Footer';
-import portfolioData from '../data/data.json';
+import { getContent } from '@/utils/storage';
 
-export default function Page() {
-  const { personal, seo, about, experiences, projects, socials } = portfolioData;
+export default async function Page() {
+  const portfolioData = await getContent();
+  const { personal, hero, marquee, seo, about, experiences, projects, socials } = portfolioData;
+
+  const ogImageUrl = seo.ogImage?.startsWith('http')
+    ? seo.ogImage
+    : `${seo.siteUrl}${seo.ogImage}`;
 
   // JSON-LD Structured Data Schema for Google & search crawlers (Server-Side Rendered)
   const jsonLd = {
@@ -23,15 +28,15 @@ export default function Page() {
         "jobTitle": personal.role,
         "description": personal.bio,
         "url": seo.siteUrl,
-        "image": `${seo.siteUrl}${seo.ogImage}`,
+        "image": ogImageUrl,
         "email": personal.email,
         "address": {
           "@type": "PostalAddress",
           "addressLocality": "Bangka",
           "addressCountry": "ID"
         },
-        "sameAs": socials.map((s) => s.url).filter((url) => url !== "#"),
-        "knowsAbout": about.skills
+        "sameAs": (socials || []).map((s) => s.url).filter((url) => url && url !== "#"),
+        "knowsAbout": about?.skills || []
       },
       {
         "@type": "WebSite",
@@ -66,14 +71,14 @@ export default function Page() {
 
       <Navbar />
       <main>
-        <Hero />
-        <Marquee />
-        <About />
-        <WorkExp />
-        <Services />
-        <Social />
+        <Hero personal={personal} heroData={hero} />
+        <Marquee items={marquee} />
+        <About about={about} personal={personal} />
+        <WorkExp experiences={experiences} />
+        <Services projects={projects} />
+        <Social socials={socials} />
       </main>
-      <Footer />
+      <Footer personal={personal} />
     </>
   );
 }

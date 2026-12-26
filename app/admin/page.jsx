@@ -111,7 +111,7 @@ function AdminContent() {
       setInitialData(JSON.stringify(json.data));
       setRawJsonText(JSON.stringify(json.data, null, 2));
     } catch (err) {
-      showStatus("error", err.message || "Gagal memuat data dari data.json");
+      showStatus("error", err.message || "Gagal memuat data dari storage");
     } finally {
       setLoading(false);
     }
@@ -147,7 +147,7 @@ function AdminContent() {
       setData(dataToSave);
       setInitialData(JSON.stringify(dataToSave));
       setRawJsonText(JSON.stringify(dataToSave, null, 2));
-      showStatus("success", "✓ Data berhasil disimpan ke /data/data.json!");
+      showStatus("success", "✓ Data berhasil disimpan ke object storage!");
     } catch (err) {
       showStatus("error", err.message || "Terjadi kesalahan saat menyimpan");
     } finally {
@@ -455,7 +455,7 @@ function AdminContent() {
     return (
       <div className={styles.loadingContainer}>
         <div className={styles.spinner} />
-        <p>Memuat data dari <code>data/data.json</code>...</p>
+        <p>Memuat data dari <code>object storage</code>...</p>
       </div>
     );
   }
@@ -466,7 +466,7 @@ function AdminContent() {
       <header className={styles.topBar}>
         <div className={styles.topBarLeft}>
           <h1 className={styles.pageHeading}>Content Manager</h1>
-          <span className={styles.fileBadge}>📁 /data/data.json</span>
+          <span className={styles.fileBadge}>☁️ S3 / R2 Storage</span>
         </div>
 
         <div className={styles.topBarRight}>
@@ -479,7 +479,7 @@ function AdminContent() {
             className={styles.saveBtn}
           >
             <Save size={15} />
-            <span>{saving ? "Menyimpan..." : "Simpan ke data.json"}</span>
+            <span>{saving ? "Menyimpan..." : "Simpan ke Storage"}</span>
           </button>
         </div>
       </header>
@@ -1277,7 +1277,7 @@ function AdminContent() {
             <div className={styles.sectionHeaderBetween}>
               <div>
                 <h2>Raw JSON Editor</h2>
-                <p>Edit langsung struktur objek file <code>/data/data.json</code>.</p>
+                <p>Edit langsung struktur objek <code>data.json</code> di object storage.</p>
               </div>
               <div className={styles.rawJsonActions}>
                 <button onClick={handleFormatJson} className={styles.formatBtn}>
