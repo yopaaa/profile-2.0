@@ -9,8 +9,20 @@ import path from "path";
 
 export const CONTENT_CACHE_TAG = "portfolio-content";
 export const CONTENT_KEY = process.env.S3_CONTENT_KEY || "data.json";
+const CONTENT_CACHE_TTL_SEC = Number(process.env.CONTENT_CACHE_TTL_SEC || 3600);
+const MEMORY_TTL_MS = Math.max(0, CONTENT_CACHE_TTL_SEC) * 1000;
 
 const LOCAL_DATA_PATH = path.join(process.cwd(), "data", "data.json");
+
+// In-memory cache per Worker isolate / Node process supaya tidak terus hit R2
+let memoryCache = {
+  data: null,
+  expiresAt: 0,
+};
+
+export function clearContentCache() {
+  memoryCache = { data: null, expiresAt: 0 };
+}
 
 export function isS3Configured() {
   return Boolean(
@@ -107,7 +119,7 @@ export async function getContentRaw() {
  * Ambil data portofolio dengan cache Next.js (tag: 'portfolio-content').
  * Otomatis di-invalidate saat admin menyimpan perubahan di /api/admin/content.
  */
-export const getContent = unstable_cache(
+const getCachedContentFromStore = unstable_cache(
   async () => {
     try {
       return await getContentRaw();
@@ -122,9 +134,28 @@ export const getContent = unstable_cache(
   ["portfolio-content-cache"],
   {
     tags: [CONTENT_CACHE_TAG],
-    revalidate: 3600,
+    revalidate: CONTENT_CACHE_TTL_SEC,
   }
 );
+
+/**
+ * Ambil data portofolio dengan 2 lapis cache:
+ * 1. In-memory cache (di RAM Worker/process, ~0ms, 0 request ke R2)
+ * 2. Next.js Data Cache (unstable_cache, tag: 'portfolio-content')
+ */
+export async function getContent() {
+  const now = Date.now();
+  if (memoryCache.data && now < memoryCache.expiresAt) {
+    return memoryCache.data;
+  }
+
+  const data = await getCachedContentFromStore();
+  memoryCache = {
+    data,
+    expiresAt: now + MEMORY_TTL_MS,
+  };
+  return data;
+}
 
 export async function saveContent(data) {
   const client = getS3Client();
@@ -139,6 +170,12 @@ export async function saveContent(data) {
       CacheControl: "public, max-age=60, s-maxage=3600",
     })
   );
+
+  // Langsung perbarui in-memory cache agar instance ini tidak perlu fetch ulang ke R2
+  memoryCache = {
+    data,
+    expiresAt: Date.now() + MEMORY_TTL_MS,
+  };
 
   return { key: CONTENT_KEY, url: getPublicUrl(CONTENT_KEY) };
 }

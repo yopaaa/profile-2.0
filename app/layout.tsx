@@ -17,21 +17,53 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+function resolveOgImage(ogImage: string | undefined, siteUrl: string) {
+  // Default ke /opengraph-image (1200x630 optimal untuk WA/X/LinkedIn/Discord)
+  // jika ogImage kosong atau masih menunjuk ke foto avatar kotak 2250x2250 (1.8MB).
+  if (!ogImage || ogImage === "/images/yopa2.png" || ogImage === "/images/yopa.png") {
+    return `${siteUrl}/opengraph-image`;
+  }
+  return ogImage.startsWith("http")
+    ? ogImage
+    : `${siteUrl}${ogImage.startsWith("/") ? "" : "/"}${ogImage}`;
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const portfolioData = await getContent();
-  const { seo, personal } = portfolioData;
+  const { seo, personal, socials = [] } = portfolioData;
+  const siteUrl = (seo.siteUrl || "https://yopa.nlabs.id").replace(/\/+$/, "");
+  const ogImageUrl = resolveOgImage(seo.ogImage, siteUrl);
+
+  const nameParts = (personal.name || "").trim().split(/\s+/);
+  const firstName = personal.shortName || nameParts[0] || "";
+  const lastName = nameParts.slice(1).join(" ") || undefined;
+
+  const twitterSocial = socials.find((s: { name?: string }) =>
+    /twitter|^x\b/i.test(s.name || "")
+  );
+  const twitterCreator = twitterSocial?.handle || undefined;
+
+  const ogImages = [
+    {
+      url: ogImageUrl,
+      width: 1200,
+      height: 630,
+      alt: `${personal.name} — ${personal.role}`,
+      type: "image/png",
+    },
+  ];
 
   return {
-    metadataBase: new URL(seo.siteUrl),
+    metadataBase: new URL(siteUrl),
     title: {
       default: seo.title,
       template: `%s | ${personal.name}`,
     },
     description: seo.description,
     keywords: seo.keywords,
-    authors: [{ name: seo.author, url: seo.siteUrl }],
-    creator: seo.author,
-    publisher: seo.author,
+    authors: [{ name: seo.author || personal.name, url: siteUrl }],
+    creator: seo.author || personal.name,
+    publisher: seo.author || personal.name,
     applicationName: `${personal.name} Portfolio`,
     generator: "Next.js",
     formatDetection: {
@@ -40,34 +72,25 @@ export async function generateMetadata(): Promise<Metadata> {
       telephone: false,
     },
     alternates: {
-      canonical: seo.siteUrl,
+      canonical: siteUrl,
     },
     openGraph: {
       type: "profile",
-      firstName: personal.shortName,
-      lastName: "Pitra R.",
-      username: "yopaaa",
-      gender: "male",
+      firstName,
+      lastName,
       locale: "id_ID",
-      url: seo.siteUrl,
+      url: siteUrl,
       title: seo.title,
       description: seo.description,
       siteName: `${personal.name} — Portfolio`,
-      images: [
-        {
-          url: seo.ogImage,
-          width: 1200,
-          height: 630,
-          alt: `${personal.name} — ${personal.role}`,
-        },
-      ],
+      images: ogImages,
     },
     twitter: {
       card: "summary_large_image",
       title: seo.title,
       description: seo.description,
-      creator: "@yopaaa_",
-      images: [seo.ogImage],
+      creator: twitterCreator,
+      images: [ogImageUrl],
     },
     robots: {
       index: true,

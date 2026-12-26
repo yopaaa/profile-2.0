@@ -12,9 +12,13 @@ export default async function Page() {
   const portfolioData = await getContent();
   const { personal, hero, marquee, seo, about, experiences, projects, socials } = portfolioData;
 
-  const ogImageUrl = seo.ogImage?.startsWith('http')
-    ? seo.ogImage
-    : `${seo.siteUrl}${seo.ogImage}`;
+  const siteUrl = (seo.siteUrl || 'https://yopa.nlabs.id').replace(/\/+$/, '');
+  const ogImageUrl =
+    !seo.ogImage || seo.ogImage === '/images/yopa2.png' || seo.ogImage === '/images/yopa.png'
+      ? `${siteUrl}/opengraph-image`
+      : seo.ogImage.startsWith('http')
+      ? seo.ogImage
+      : `${siteUrl}${seo.ogImage.startsWith('/') ? '' : '/'}${seo.ogImage}`;
 
   // JSON-LD Structured Data Schema for Google & search crawlers (Server-Side Rendered)
   const jsonLd = {
@@ -22,17 +26,17 @@ export default async function Page() {
     "@graph": [
       {
         "@type": "Person",
-        "@id": `${seo.siteUrl}/#person`,
+        "@id": `${siteUrl}/#person`,
         "name": personal.name,
         "alternateName": personal.shortName,
         "jobTitle": personal.role,
         "description": personal.bio,
-        "url": seo.siteUrl,
+        "url": siteUrl,
         "image": ogImageUrl,
         "email": personal.email,
         "address": {
           "@type": "PostalAddress",
-          "addressLocality": "Bangka",
+          "addressLocality": (personal.location || "").split(",")[0]?.trim() || personal.location,
           "addressCountry": "ID"
         },
         "sameAs": (socials || []).map((s) => s.url).filter((url) => url && url !== "#"),
@@ -40,22 +44,22 @@ export default async function Page() {
       },
       {
         "@type": "WebSite",
-        "@id": `${seo.siteUrl}/#website`,
-        "url": seo.siteUrl,
+        "@id": `${siteUrl}/#website`,
+        "url": siteUrl,
         "name": `${personal.name} — Portfolio`,
         "description": seo.description,
         "publisher": {
-          "@id": `${seo.siteUrl}/#person`
+          "@id": `${siteUrl}/#person`
         }
       },
       {
         "@type": "ProfilePage",
-        "@id": `${seo.siteUrl}/#webpage`,
-        "url": seo.siteUrl,
+        "@id": `${siteUrl}/#webpage`,
+        "url": siteUrl,
         "name": seo.title,
         "description": seo.description,
         "mainEntity": {
-          "@id": `${seo.siteUrl}/#person`
+          "@id": `${siteUrl}/#person`
         }
       }
     ]

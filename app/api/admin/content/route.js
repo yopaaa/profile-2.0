@@ -4,6 +4,7 @@ import { authenticateAdmin } from '@/utils/auth';
 import {
   CONTENT_CACHE_TAG,
   CONTENT_KEY,
+  clearContentCache,
   getContentRaw,
   isS3Configured,
   saveContent,
@@ -62,9 +63,11 @@ export async function POST(request) {
     const result = await saveContent(body);
 
     // Invalidate cache supaya halaman publik langsung memuat data terbaru
+    clearContentCache();
     revalidateTag(CONTENT_CACHE_TAG, 'max');
     revalidatePath('/');
     revalidatePath('/projects');
+    revalidatePath('/opengraph-image');
     revalidatePath('/sitemap.xml');
     revalidatePath('/robots.txt');
 

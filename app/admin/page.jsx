@@ -13,6 +13,7 @@ import {
   Search,
   FileCode,
   Save,
+  RefreshCw,
   Plus,
   Trash2,
   Code,
@@ -49,6 +50,7 @@ function AdminContent() {
   const [activeTab, setActiveTab] = useState(tabFromUrl || "personal");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [refreshingCache, setRefreshingCache] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const [rawJsonText, setRawJsonText] = useState("");
   const [jsonError, setJsonError] = useState("");
@@ -451,6 +453,29 @@ function AdminContent() {
     }
   };
 
+  const handleRefreshCache = async () => {
+    setRefreshingCache(true);
+    try {
+      const res = await fetch("/api/admin/revalidate", { method: "POST" });
+      const result = await res.json();
+      if (!res.ok && res.status !== 207) {
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        throw new Error(result.message || "Gagal me-refresh cache");
+      }
+      showStatus(
+        res.status === 207 ? "error" : "success",
+        `✓ ${result.message}`
+      );
+    } catch (err) {
+      showStatus("error", err.message || "Gagal me-refresh cache");
+    } finally {
+      setRefreshingCache(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
@@ -473,6 +498,27 @@ function AdminContent() {
           {hasUnsavedChanges && (
             <span className={styles.unsavedBadge}>• Perubahan belum disimpan</span>
           )}
+          <button
+            onClick={handleRefreshCache}
+            disabled={refreshingCache || saving}
+            className={styles.secondaryBtn || styles.saveBtn}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 14px",
+              borderRadius: "6px",
+              background: "#1a1a1a",
+              color: "#f5f5f5",
+              border: "1px solid #2e2e2e",
+              fontSize: "13px",
+              fontWeight: 500,
+            }}
+            title="Refresh cache Next.js & Cloudflare Edge"
+          >
+            <RefreshCw size={15} />
+            <span>{refreshingCache ? "Refreshing..." : "Refresh Cache"}</span>
+          </button>
           <button
             onClick={() => handleSave()}
             disabled={saving || Boolean(jsonError)}
