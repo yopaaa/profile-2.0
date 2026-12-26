@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { authenticateAdmin } from '@/utils/auth';
+import { authenticateAdmin, isSameOrigin } from '@/utils/auth';
 import {
   CONTENT_CACHE_TAG,
   CONTENT_KEY,
@@ -37,6 +37,10 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    if (!isSameOrigin(request)) {
+      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
     const authUser = await authenticateAdmin(request);
     if (!authUser) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });

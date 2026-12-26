@@ -26,7 +26,7 @@ export async function POST(request) {
 
     if (user.email.toLowerCase() !== email.trim().toLowerCase()) {
       return NextResponse.json(
-        { message: 'Email atau akun tidak ditemukan.' },
+        { message: 'Email atau password salah.' },
         { status: 401 }
       );
     }
@@ -34,7 +34,7 @@ export async function POST(request) {
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       return NextResponse.json(
-        { message: 'Password salah.' },
+        { message: 'Email atau password salah.' },
         { status: 401 }
       );
     }
@@ -69,6 +69,7 @@ export async function POST(request) {
         role: user.role,
       }),
       {
+        secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         path: '/',
         maxAge: 60 * 60 * 24 * 7,
@@ -79,7 +80,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json(
-      { message: 'Terjadi kesalahan server.', error: error.message },
+      { message: 'Terjadi kesalahan server.' },
       { status: 500 }
     );
   }

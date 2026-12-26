@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
-import { authenticateAdmin } from '@/utils/auth';
+import { authenticateAdmin, isSameOrigin } from '@/utils/auth';
 import { isS3Configured, uploadFile } from '@/utils/storage';
 
 const ALLOWED_MIME_TYPES = [
@@ -8,13 +8,16 @@ const ALLOWED_MIME_TYPES = [
   'image/png',
   'image/webp',
   'image/gif',
-  'image/svg+xml',
 ];
 
-const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'];
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 
 export async function POST(request) {
   try {
+    if (!isSameOrigin(request)) {
+      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
     const authUser = await authenticateAdmin(request);
     if (!authUser) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
@@ -48,9 +51,9 @@ export async function POST(request) {
 
     const originalName = file.name || 'image.png';
     const ext = path.extname(originalName).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.includes(ext) && !ALLOWED_MIME_TYPES.includes(file.type)) {
+    if (!ALLOWED_EXTENSIONS.includes(ext) || !ALLOWED_MIME_TYPES.includes(file.type)) {
       return NextResponse.json(
-        { message: 'Format file tidak didukung. Gunakan PNG, JPG, JPEG, WEBP, atau SVG.' },
+        { message: 'Format file tidak didukung. Gunakan PNG, JPG, JPEG, WEBP, atau GIF.' },
         { status: 400 }
       );
     }
