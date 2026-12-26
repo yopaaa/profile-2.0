@@ -44,6 +44,8 @@ export function getS3Client() {
       region: process.env.S3_REGION || "auto",
       endpoint: process.env.S3_ENDPOINT,
       forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId: process.env.S3_ACCESS_KEY_ID,
         secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
@@ -89,7 +91,10 @@ export async function getContentRaw() {
       })
     );
 
-    const body = await res.Body.transformToString("utf-8");
+    const body =
+      typeof res.Body?.transformToString === "function"
+        ? await res.Body.transformToString("utf-8")
+        : await new Response(res.Body).text();
     return JSON.parse(body);
   } catch (err) {
     // Jika object data.json belum pernah ada di bucket, auto-seed dari data/data.json lokal

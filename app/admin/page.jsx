@@ -106,7 +106,8 @@ function AdminContent() {
           window.location.href = "/login";
           return;
         }
-        throw new Error("Gagal mengambil data");
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || errJson.message || "Gagal mengambil data");
       }
       const json = await res.json();
       setData(json.data);
